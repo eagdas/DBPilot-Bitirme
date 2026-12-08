@@ -1,5 +1,6 @@
 /.dbpilot-validation/
 /.dbpilot-stage2/
+/.dbpilot-experiments/
 /.vs/
 *.zip
 
@@ -12,6 +13,9 @@ dist/
 artifacts/
 publish/
 TestResults/
+.venv/
+__pycache__/
+*.py[cod]
 [Ll]ogs/
 **/src/DBPilot.AspNetCore/wwwroot/
 *.log

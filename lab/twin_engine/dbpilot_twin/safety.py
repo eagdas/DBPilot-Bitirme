@@ -1,0 +1,181 @@
+from contextlib import closing, contextmanager
+from enum import StrEnum
+import ntpath
+import os
+import socket
+from uuid import UUID
+
+
+SERVER = r"lpc:.\DBPILOTLAB"
+INSTANCE = "DBPILOTLAB"
+DRIVER = "ODBC Driver 17 for SQL Server"
+OWNER_PROPERTY = "DBPilotTwinOwnership"
+DATASET_PROPERTY = "DBPilotLabDatasetVersion"
+
+
+class Target(StrEnum):
+    MASTER = "master"
+    SOURCE = "DBPilot_Lab"
+    BASELINE = "DBPilot_Twin_Baseline"
+    CANDIDATE = "DBPilot_Twin_Candidate"
+
+
+TWINS = (Target.BASELINE, Target.CANDIDATE)
+
+
+class SafetyError(RuntimeError):
+    """İzinli hedef veya deney bütünlüğü doğrulanamadı."""
+
+
+class MeasurementError(RuntimeError):
+    """Ölçüm veya sorgu sonucu beklenen biçimde doğrulanamadı."""
+
+
+def require_twin(target):
+    if not isinstance(target, Target) or target not in TWINS:
+        raise SafetyError("Yazma işlemi yalnızca iki izinli ikiz veritabanında yapılabilir.")
+
+
+def owner_marker(owner, target):
+    require_twin(target)
+    if str(UUID(owner)) != owner:
+        raise SafetyError("Deney sahipliği kimliği geçersiz.")
+    return f"DBPilotTwin/v1/{INSTANCE}/{owner}/{target.value}"
+
+
+def validate_identity(row, target):
+    machine, instance, database, transport, major = row
+    if (
+        machine.upper() != socket.gethostname().upper()
+        or instance != INSTANCE
+        or database != target.value
+        or transport != "Shared memory"
+        or major != 16
+    ):
+        raise SafetyError("Sunucu, örnek, veritabanı veya yerel taşıma doğrulanamadı.")
+
+
+def lab_file(directory, name):
+    if ntpath.basename(name) != name or ntpath.splitdrive(name)[0] or name in ("", ".", ".."):
+        raise SafetyError("Deney dosyası adı geçersiz.")
+    root = ntpath.normpath(directory)
+    if not ntpath.isabs(root) or "MSSQL16.DBPILOTLAB" not in root.upper().split("\\"):
+        raise SafetyError("SQL Server dosya dizini DBPILOTLAB örneğine ait değil.")
+    return ntpath.join(root, name)
+
+
+def literal(value):
+    if any(c in value for c in "\r\n\0"):
+        raise SafetyError("SQL dosya veya mantıksal adında geçersiz karakter var.")
+    return "N'" + value.replace("'", "''") + "'"
+
+
+def rows(connection, sql, *params):
+    with closing(connection.cursor()) as cursor:
+        cursor.execute(sql, *params)
+        while cursor.description is None:
+            if not cursor.nextset():
+                raise MeasurementError("SQL sorgusu bir sonuç kümesi döndürmedi.")
+        return cursor.fetchall()
+
+
+def value(connection, sql, *params):
+    return rows(connection, sql, *params)[0][0]
+
+
+def execute(connection, sql, *params):
+    with closing(connection.cursor()) as cursor:
+        cursor.execute(sql, *params)
+        while cursor.nextset():
+            pass
+
+
+def require_context(connection, target):
+    if value(connection, "SELECT DB_NAME()") != target.value:
+        raise SafetyError("SQL oturumunun etkin veritabanı beklenen hedefle eşleşmiyor.")
+
+
+def require_owner(connection, target, owner):
+    marker = owner_marker(owner, target)
+    actual = value(
+        connection,
+        """
+        SELECT CASE WHEN DB_NAME() = ? THEN
+            (SELECT CONVERT(nvarchar(256), value) FROM sys.extended_properties
+             WHERE class = 0 AND name = ?) END
+        """,
+        target.value, OWNER_PROPERTY,
+    )
+    if actual != marker:
+        raise SafetyError(f"{target.value} sahipliği doğrulanamadı. Yazma yapılmadı.")
+
+
+class Lab:
+    def __init__(self, connector, *, server=SERVER, timeout=20):
+        if server != SERVER:
+            raise SafetyError("Yalnız yerel DBPILOTLAB bağlantı adresine izin verilir.")
+        self.connector = connector
+        self.timeout = timeout
+
+    @contextmanager
+    def session(self, target):
+        if not isinstance(target, Target):
+            raise SafetyError("İzin listesinde olmayan veritabanı bağlantısı reddedildi.")
+        settings = (
+            f"DRIVER={{{DRIVER}}};SERVER={SERVER};DATABASE={target.value};"
+            "Trusted_Connection=yes;Encrypt=no;TrustServerCertificate=yes;"
+            "APP=DBPilot-Twin-Experiment"
+        )
+        with closing(self.connector(settings, autocommit=True, timeout=8)) as connection:
+            connection.timeout = self.timeout
+            identity = rows(connection, """
+                SELECT CONVERT(nvarchar(128), SERVERPROPERTY('MachineName')),
+                       CONVERT(nvarchar(128), SERVERPROPERTY('InstanceName')),
+                       DB_NAME(), CONVERT(nvarchar(32), CONNECTIONPROPERTY('net_transport')),
+                       CONVERT(int, SERVERPROPERTY('ProductMajorVersion'))
+            """)[0]
+            validate_identity(identity, target)
+            execute(connection, """
+                SET LANGUAGE us_english;
+                SET NOCOUNT OFF;
+                SET XACT_ABORT ON;
+                SET LOCK_TIMEOUT 5000;
+                SET ANSI_NULLS ON;
+                SET QUOTED_IDENTIFIER ON;
+                SET ANSI_WARNINGS ON;
+                SET ARITHABORT ON;
+            """)
+            yield connection
+
+    @contextmanager
+    def exclusive(self):
+        with self.session(Target.MASTER) as connection:
+            if value(connection, "SELECT IS_SRVROLEMEMBER(N'sysadmin')") != 1:
+                raise SafetyError("İkiz geri yükleme işlemi için laboratuvar yöneticisi hesabı gerekir.")
+            result = value(connection, """
+                DECLARE @rc int;
+                EXEC @rc = sys.sp_getapplock @Resource=N'DBPilotTwinExperiment/v1',
+                     @LockMode=N'Exclusive', @LockOwner=N'Session', @LockTimeout=0;
+                SELECT @rc;
+            """)
+            if result < 0:
+                raise SafetyError("Bu SQL örneğinde başka bir ikiz deneyi çalışıyor.")
+            try:
+                yield connection
+            finally:
+                execute(connection, "EXEC sys.sp_releaseapplock @Resource=N'DBPilotTwinExperiment/v1', @LockOwner=N'Session'")
+
+
+def atomic_owner(path):
+    from uuid import uuid4
+
+    try:
+        with path.open("x", encoding="utf-8") as file:
+            file.write(str(uuid4()) + "\n")
+            file.flush()
+            os.fsync(file.fileno())
+    except FileExistsError:
+        pass
+    owner = path.read_text(encoding="utf-8").strip()
+    owner_marker(owner, Target.BASELINE)
+    return owner
