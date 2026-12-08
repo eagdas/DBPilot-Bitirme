@@ -22,7 +22,7 @@ const { show } = useTextViewer()
     class="et"
     :class="{ mono }"
     :title="text"
-    @click="show(viewerTitle ?? '全文', text)"
+    @click="show(viewerTitle ?? 'Tam metin', text)"
   >{{ text }}</span>
   <span v-else class="et-empty">-</span>
 </template>

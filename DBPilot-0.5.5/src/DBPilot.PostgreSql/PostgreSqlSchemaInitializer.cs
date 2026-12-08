@@ -26,7 +26,7 @@ public partial class PostgreSqlSchemaInitializer(string connectionString, ILogge
         {
             // 库名来自连接串配置，非用户输入；标识符再校验一次防注入
             if (!IdentifierRegex().IsMatch(dbName))
-                throw new InvalidOperationException($"非法数据库名：{dbName}");
+                throw new InvalidOperationException($"Geçersiz veritabanı adı: {dbName}");
 
             builder.Database = "postgres";   // 目标库可能不存在，先连维护库
             using (var conn = new NpgsqlConnection(builder.ConnectionString))
@@ -43,11 +43,11 @@ public partial class PostgreSqlSchemaInitializer(string connectionString, ILogge
                     }
                 }
             }
-            logger?.LogInformation("平台库 {DbName} 已就绪（不存在时自动创建）", dbName);
+            logger?.LogInformation("{DbName} platform veritabanı hazır. Eksikse otomatik oluşturuldu.", dbName);
         }
 
         var batches = SplitBatches(ReadEmbeddedSchema());
-        logger?.LogInformation("平台库结构初始化（postgresql）：共 {Count} 个批次", batches.Length);
+        logger?.LogInformation("PostgreSQL platform şeması başlatılıyor ({Count} grup).", batches.Length);
 
         using (var conn = new NpgsqlConnection(connectionString))
         {
@@ -65,7 +65,7 @@ public partial class PostgreSqlSchemaInitializer(string connectionString, ILogge
                 logger);
         }
 
-        logger?.LogInformation("平台库结构初始化完成");
+        logger?.LogInformation("Platform veritabanı şeması hazır.");
     }
 
 
@@ -89,7 +89,7 @@ public partial class PostgreSqlSchemaInitializer(string connectionString, ILogge
     public static string ReadEmbeddedSchema()
     {
         using var stream = typeof(PostgreSqlSchemaInitializer).Assembly.GetManifestResourceStream(SchemaResourceName)
-            ?? throw new InvalidOperationException($"未找到内嵌资源 {SchemaResourceName}");
+            ?? throw new InvalidOperationException($"Gömülü kaynak bulunamadı: {SchemaResourceName}");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

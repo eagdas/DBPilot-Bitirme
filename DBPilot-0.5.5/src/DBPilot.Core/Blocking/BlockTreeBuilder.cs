@@ -49,14 +49,14 @@ public static class BlockTreeBuilder
                 {
                     SessionId = sessionId,
                     IsSystem = true,
-                    Status = sessionId == OrphanDtcSessionId ? "孤儿分布式事务" : "延迟恢复",
+                    Status = sessionId == OrphanDtcSessionId ? "Sahipsiz dağıtılmış işlem" : "Gecikmeli kurtarma",
                     OpenTranCount = 1,
                 };
             }
             else
             {
                 // 会话已消失（刚好结束）——保留占位节点防止链断裂
-                n = new BlockingNode { SessionId = sessionId, Status = "已结束" };
+                n = new BlockingNode { SessionId = sessionId, Status = "Sona erdi" };
             }
             nodes[sessionId] = n;
             return n;
@@ -121,7 +121,7 @@ public static class BlockTreeBuilder
         WaitTimeMs = h.TransactionBeginUtc is { } t
             ? Math.Max(0, (long)(snapshotUtc - t).TotalMilliseconds)
             : 0,
-        WaitType = "SLEEPING（持有事务锁）",
+        WaitType = "Boşta (işlem kilidi tutuyor)",
         SqlText = h.LastSqlText.IsNullOrEmpty() ? null : h.LastSqlText.Trim().Sub(2000),
         // 睡着头的 LastSqlText 本身就是 input_buffer / 最近批全文 → 同作批全文
         BatchSqlText = h.LastSqlText.IsNullOrEmpty() ? null : h.LastSqlText.Trim().Sub(4000),

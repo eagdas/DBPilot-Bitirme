@@ -29,8 +29,8 @@ public class PostgreSqlProviderTests
         var list = PostgreSqlProvider.EvaluatePgssTrack("none");
         var mp = Assert.Single(list);
         Assert.Contains("pg_stat_statements.track", mp.Permission);
-        Assert.Contains("恒空", mp.Impact);
-        Assert.Contains("参数组", mp.FixScript);
+        Assert.Contains("boş kalır", mp.Impact);
+        Assert.Contains("parametre grubunda", mp.FixScript);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public class PostgreSqlProviderTests
         var list = PostgreSqlProvider.EvaluateConnectDbs(["db1", "db2"]);
         var mp = Assert.Single(list);
         Assert.Contains("db1, db2", mp.Permission);
-        Assert.Contains("2 个库", mp.Impact);
+        Assert.Contains("2 veritabanı", mp.Impact);
         Assert.Contains("GRANT CONNECT", mp.FixScript);
     }
 
@@ -209,7 +209,7 @@ public class PostgreSqlProviderTests
         {
             var ex = await Assert.ThrowsAsync<DbpilotUnsupportedException>(call);
             Assert.Equal("postgresql", ex.Engine);
-            Assert.Contains("不支持", ex.Message);
+            Assert.Contains("desteklemiyor", ex.Message);
         }
     }
 

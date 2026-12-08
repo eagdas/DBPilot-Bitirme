@@ -15,7 +15,7 @@ const props = withDefaults(
     width?: number
     placeholder?: string
   }>(),
-  { width: 260, placeholder: '选择实例' },
+  { width: 260, placeholder: 'Örnek seçin' },
 )
 
 const emit = defineEmits<{
@@ -27,7 +27,7 @@ const inner = ref<InstanceItem[]>([])
 const loading = ref(false)
 
 const options = computed(() =>
-  (props.instances ?? inner.value).map(i => ({ value: i.id, label: `${i.name}（${i.host}）` })),
+  (props.instances ?? inner.value).map(i => ({ value: i.id, label: `${i.name} (${i.host})` })),
 )
 
 function onChange(v: number | undefined) {

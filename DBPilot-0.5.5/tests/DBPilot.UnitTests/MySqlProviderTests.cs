@@ -578,9 +578,9 @@ public class MySqlParamSelfCheckTests
         };
         var warns = MySqlProvider.EvaluatePsSizing(vars);
         Assert.Equal(4, warns.Count);
-        Assert.All(warns, w => Assert.Contains("参数组", w.FixScript));
-        Assert.Contains(warns, w => w.Impact.Contains("Top SQL 榜恒空"));              // digest=0
-        Assert.Contains(warns, w => w.Impact.Contains("存储过程体内语句"));            // statement_stack=1
+        Assert.All(warns, w => Assert.Contains("parametre grubunda", w.FixScript));
+        Assert.Contains(warns, w => w.Impact.Contains("Top SQL sıralaması boş kalır"));
+        Assert.Contains(warns, w => w.Impact.Contains("saklı yordam olaylarını"));
     }
 
     [Fact]

@@ -24,7 +24,7 @@ public static partial class SlowSqlEventParser
         if (name is not ("rpc_completed" or "sql_batch_completed")) return null;
 
         var timeUtc = DeadlockReportParser.ParseTimestamp((string?)root.Attribute("timestamp"))
-                      ?? throw new FormatException("XE event 缺少 timestamp 属性");
+                      ?? throw new FormatException("XE olayında timestamp özniteliği eksik.");
 
         // data 取值：fn_xe 文件形态 value 为转义文本；statement/batch_text 不会内嵌 XML，Value 即可
         string? Data(string n) => root.Elements("data")

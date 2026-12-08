@@ -51,7 +51,7 @@ public static class WebExtension
         }
         else
         {
-            app.Logger.LogWarning("前端资产未内嵌（源码构建需先 cd web && npm install && npm run build 再 dotnet build），Web UI 将不可用，API/采集不受影响");
+            app.Logger.LogWarning("Frontend dosyaları gömülmedi. Web arayüzü için web klasöründe npm install ve npm run build, ardından dotnet build çalıştırın. API ve toplayıcı kullanılabilir.");
         }
 
         if (app.Environment.IsDevelopment())

@@ -33,9 +33,9 @@ public class InstanceMetricsCollectService(IServiceProvider sp, AesGcmCrypto cry
         var metrics = new ConcurrentBag<(int InstanceId, DateTime SampleTimeUtc, InstanceMetricsSnapshot Snapshot)>();
         var disks = new ConcurrentBag<(int InstanceId, DateTime SampleTimeUtc, List<InstanceDiskRawRow> Rows)>();
 
-        await CollectRunner.ForEachEnabledAsync(entities, states, options, "实例指标采集", ct, async (e, token) =>
+        await CollectRunner.ForEachEnabledAsync(entities, states, options, "örnek metriklerini toplama", ct, async (e, token) =>
         {
-            var state = states.Of(e.Id, "实例指标采集");
+            var state = states.Of(e.Id, "örnek metriklerini toplama");
             var cfg = InstanceConfigResolver.ToConfig(crypto, e);
             var now = DateTime.UtcNow;
             var snapshot = await provider.GetInstanceMetricsAsync(cfg, token);
@@ -48,7 +48,7 @@ public class InstanceMetricsCollectService(IServiceProvider sp, AesGcmCrypto cry
         });
 
         // 平台库写串行：指标宽表 + 磁盘卷表 + 基线推进
-        await CollectRunner.PersistAsync("实例指标落库失败", async () =>
+        await CollectRunner.PersistAsync("Örnek metrikleri kaydedilemedi.", async () =>
         {
             foreach (var (instanceId, sampleTimeUtc, snapshot) in metrics)
                 await PersistMetricsAsync(db, instanceId, sampleTimeUtc, snapshot);

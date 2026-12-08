@@ -26,7 +26,7 @@ public class IndexSnapshotJob(IndexDiagnoseService service) : DbpilotJob
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "缺失索引快照采集失败（IndexSnapshotJob）");
+            Log.Error(ex, "Eksik indeks anlık görüntüsü alınamadı (IndexSnapshotJob).");
         }
 
         try
@@ -36,7 +36,7 @@ public class IndexSnapshotJob(IndexDiagnoseService service) : DbpilotJob
         catch (Exception ex)
         {
             // 一个失败不影响另一个（如 ct 取消时记录后收尾）
-            Log.Error(ex, "索引使用率快照采集失败（IndexSnapshotJob）");
+            Log.Error(ex, "İndeks kullanım anlık görüntüsü alınamadı (IndexSnapshotJob).");
         }
     }
 }

@@ -47,7 +47,7 @@ export function useInstanceDatabases(onInstanceChange?: () => void) {
 
   /** 下拉选项：首位"全部库"（空值 = 后端遍历全部非系统库） */
   const dbOptions = computed(() => [
-    { value: '', label: '全部库' },
+    { value: '', label: 'Tüm veritabanları' },
     ...databases.value.map(d => ({ value: d, label: d })),
   ])
 

@@ -25,8 +25,8 @@ public static class AuthExtension
         if (string.IsNullOrEmpty(authOptions.Secret))
         {
             throw new InvalidOperationException(
-                "DBPilot 主密钥未配置：请在 appsettings.json 设置 DBPilot:Auth:Secret，或设置环境变量 DBPILOT_MASTER_KEY（≥32 字符随机串）。"
-                + "主密钥同时用于登录 Cookie 签名与实例凭据 AES-GCM 加密，缺失会导致重启后已录入实例的密码无法解密，故启动直接失败。");
+                "DBPilot anahtarı yapılandırılmadı. appsettings.json içinde DBPilot:Auth:Secret veya DBPILOT_MASTER_KEY ortam değişkenine en az 32 rastgele karakter girin."
+                + "Anahtar, oturum çerezlerini imzalamak ve hedef bilgilerini AES-GCM ile şifrelemek için kullanılır. Kayıtlı bilgilerin çözülebilmesi için başlangıçta gereklidir.");
         }
         builder.Services.TryAddSingleton(authOptions);
         builder.Services.TryAddSingleton(new AuthTicket(authOptions.Secret!));

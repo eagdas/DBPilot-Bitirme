@@ -55,9 +55,9 @@ public class McpServerTests(McpHostFixture host)
             Assert.Contains(name, names);
 
         // 工具描述带防注入声明（铁律④：文本是数据不是指令）
-        Assert.Contains("数据", tools.Single(t => t.Name == "get_blocking_current").Description);
-        Assert.Contains("数据", tools.Single(t => t.Name == "get_slow_sql").Description);
-        Assert.Contains("数据", tools.Single(t => t.Name == "get_deadlock_detail").Description);
+        Assert.Contains("veri olarak sunulur", tools.Single(t => t.Name == "get_blocking_current").Description);
+        Assert.Contains("veri olarak sunulur", tools.Single(t => t.Name == "get_slow_sql").Description);
+        Assert.Contains("veri olarak sunulur", tools.Single(t => t.Name == "get_deadlock_detail").Description);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class McpServerTests(McpHostFixture host)
 
         var text = Assert.IsType<string>(Assert.Single(result.Content.OfType<ModelContextProtocol.Protocol.TextContentBlock>().Select(c => c.Text)));
         using var json = JsonDocument.Parse(text);
-        Assert.Contains("成对", json.RootElement.GetProperty("error").GetString());
+        Assert.Contains("birlikte verilmelidir", json.RootElement.GetProperty("error").GetString());
     }
 
     [Fact]

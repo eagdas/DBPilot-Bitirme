@@ -16,7 +16,7 @@ function who(n: BlockingNode) {
 const lockGroups = computed(() => {
   const map = new Map<string, { name: string; waits: string[]; holds: string[] }>()
   for (const l of props.node.locks ?? []) {
-    const name = l.objectName ?? `${l.dbName ?? ''}（${l.resourceType}）`
+    const name = l.objectName ?? `${l.dbName ?? ''} (${l.resourceType})`
     const g = map.get(name) ?? { name, waits: [], holds: [] }
     const desc = `${l.lockMode}`
     const list = l.lockStatus === 'WAIT' ? g.waits : g.holds
@@ -31,31 +31,31 @@ const lockGroups = computed(() => {
   <div class="node-wrap">
     <div class="node" :class="{ 'root-blocker': root, system: node.isSystem }">
       <div class="row1">
-        <span class="sid">会话 {{ node.sessionId }}</span>
-        <a-tag v-if="root && !node.isSystem" color="red">根阻塞</a-tag>
-        <a-tag v-if="node.isSystem" color="default">系统节点（{{ node.status }}，不可 Kill）</a-tag>
-        <a-tag v-else-if="node.isSleepingHead" color="orange">睡着拿锁</a-tag>
-        <span class="who">{{ who(node) }}<template v-if="node.programName">（{{ node.programName }}）</template></span>
+        <span class="sid">Oturum {{ node.sessionId }}</span>
+        <a-tag v-if="root && !node.isSystem" color="red">Kök engelleyici</a-tag>
+        <a-tag v-if="node.isSystem" color="default">Sistem düğümü ({{ node.status }}, sonlandırılamaz)</a-tag>
+        <a-tag v-else-if="node.isSleepingHead" color="orange">Boşta ve kilit tutuyor</a-tag>
+        <span class="who">{{ who(node) }}<template v-if="node.programName"> ({{ node.programName }})</template></span>
         <span v-if="node.dbName" class="db">{{ node.dbName }}</span>
       </div>
       <div class="row2">
         <template v-if="node.isSystem">
-          无会话实体 —— 分布式事务孤儿 / 延迟恢复占位
+          Oturum kaydı yok. Sahipsiz dağıtılmış işlem veya gecikmeli kurtarma düğümü.
         </template>
         <template v-else>
-          <template v-if="node.waitType">等待 <b>{{ node.waitType }}</b> {{ fmtMsUnit(node.waitTimeMs) }}<template v-if="node.waitResource && !lockGroups.length"> ｜ 资源 {{ node.waitResource }}</template></template>
-          <template v-if="node.totalElapsedMs != null"> ｜ 已执行 {{ fmtMsUnit(node.totalElapsedMs) }}</template>
-          <template v-if="node.openTranCount > 0"> ｜ 开事务 {{ node.openTranCount }}</template>
-          <template v-if="node.status"> ｜ {{ node.status }}</template>
+          <template v-if="node.waitType">Bekleme <b>{{ node.waitType }}</b> {{ fmtMsUnit(node.waitTimeMs) }}<template v-if="node.waitResource && !lockGroups.length">  |  Kaynak {{ node.waitResource }}</template></template>
+          <template v-if="node.totalElapsedMs != null">  |  Yürütme süresi {{ fmtMsUnit(node.totalElapsedMs) }}</template>
+          <template v-if="node.openTranCount > 0">  |  Açık işlem {{ node.openTranCount }}</template>
+          <template v-if="node.status">  |  {{ node.status }}</template>
         </template>
       </div>
       <div v-if="lockGroups.length" class="locks">
         <div v-for="g in lockGroups.slice(0, 3)" :key="g.name" class="lock">
           <span class="lock-obj">{{ g.name }}</span>
-          <span v-if="g.waits.length" class="lock-wait">等待 {{ g.waits.join('、') }}</span>
-          <span v-if="g.holds.length" class="lock-hold">持有 {{ g.holds.join('、') }}</span>
+          <span v-if="g.waits.length" class="lock-wait">Bekleme {{ g.waits.join(', ') }}</span>
+          <span v-if="g.holds.length" class="lock-hold">Tutulan {{ g.holds.join(', ') }}</span>
         </div>
-        <span v-if="lockGroups.length > 3" class="lock-more">另有 {{ lockGroups.length - 3 }} 个对象…</span>
+        <span v-if="lockGroups.length > 3" class="lock-more">Ek {{ lockGroups.length - 3 }} nesne…</span>
       </div>
       <div v-if="node.sqlText" class="sql" :title="node.sqlText" @click="emit('showSql', node)">
         {{ node.sqlText.slice(0, 120).replace(/\s+/g, ' ') }}

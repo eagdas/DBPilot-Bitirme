@@ -168,9 +168,9 @@ public class TopSqlDeltaCollectService(IServiceProvider sp, AesGcmCrypto crypto,
 
         var collected = new ConcurrentBag<(int InstanceId, List<TopSqlRawRow> Rows)>();
 
-        await CollectRunner.ForEachEnabledAsync(entities, states, options, "TopSQL 差值采集", ct, async (e, token) =>
+        await CollectRunner.ForEachEnabledAsync(entities, states, options, "Top SQL değişim verisini toplama", ct, async (e, token) =>
         {
-            var state = states.Of(e.Id, "TopSQL 差值采集");
+            var state = states.Of(e.Id, "Top SQL değişim verisini toplama");
             var cfg = InstanceConfigResolver.ToConfig(crypto, e);
             var rows = await provider.GetTopSqlRealtimeAsync(cfg, "", filter, token);
             state.OnSuccess();
@@ -179,7 +179,7 @@ public class TopSqlDeltaCollectService(IServiceProvider sp, AesGcmCrypto crypto,
         });
 
         // 平台库写串行：差值落库 + 基线推进 + SQL 模板补插
-        await CollectRunner.PersistAsync("TopSQL 差值落库失败", async () =>
+        await CollectRunner.PersistAsync("Top SQL değişim verisi kaydedilemedi.", async () =>
         {
             var startMap = entities.ToDictionary(e => e.Id, e => e.SqlServerStartTime);
             foreach (var (instanceId, rows) in collected)
@@ -201,7 +201,7 @@ public class TopSqlDeltaCollectService(IServiceProvider sp, AesGcmCrypto crypto,
         if (baseline.HasBaseline && startUtc != baseline.InstanceStartUtc)
         {
             baseline.HasBaseline = false;
-            Log.Information("实例 {Id} 检测到重启（SqlServerStartTime 变化），TopSQL 基线重置", instanceId);
+            Log.Information("{Id} örneği yeniden başlatıldığı için Top SQL referansı sıfırlandı.", instanceId);
         }
 
         List<DbpilotTopSqlDelta> deltas = [];
@@ -209,7 +209,7 @@ public class TopSqlDeltaCollectService(IServiceProvider sp, AesGcmCrypto crypto,
         {
             (deltas, baseline.Values) = ComputeDeltas(instanceId, baseline.WindowStartUtc, now, baseline.Values, rows);
             if (deltas.Count > 0)
-                Log.Information("实例 {Id} TopSQL 差值落库 {Count} 条（窗口 {Start:u} ~ {End:u}）", instanceId, deltas.Count, baseline.WindowStartUtc, now);
+                Log.Information("{Id} örneğinde {Count} Top SQL değişim kaydı saklandı ({Start:u} ~ {End:u}).", instanceId, deltas.Count, baseline.WindowStartUtc, now);
         }
         else
         {
@@ -324,7 +324,7 @@ public class TopSqlDeltaCollectService(IServiceProvider sp, AesGcmCrypto crypto,
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "实例 {Id} SQL 模板落库失败（{Fingerprint}）", instanceId, r.Fingerprint);
+                Log.Error(ex, "{Id} örneğinde SQL şablonu kaydedilemedi ({Fingerprint}).", instanceId, r.Fingerprint);
             }
         }
     }

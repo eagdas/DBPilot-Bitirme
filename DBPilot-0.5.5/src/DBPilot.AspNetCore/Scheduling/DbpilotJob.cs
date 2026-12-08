@@ -26,7 +26,7 @@ public abstract class DbpilotJob : IJob
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "{Job} 执行失败", GetType().Name);
+            Log.Error(ex, "{Job} işi başarısız oldu.", GetType().Name);
         }
     }
 

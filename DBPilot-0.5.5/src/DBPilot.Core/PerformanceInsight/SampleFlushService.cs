@@ -77,7 +77,7 @@ public class SampleFlushService(IServiceProvider sp, SampleBufferRegistry regist
             {
                 // 落库失败回退分钟标记（下轮重试；Delete+Insert 本身幂等）
                 if (marked) buffer?.UnmarkFlushed(minute);
-                Log.Error(ex, "实例 {Id} 分钟聚合落库失败（{Minute:u}）", instanceId, minute);
+                Log.Error(ex, "{Id} örneğinde dakikalık özet kaydedilemedi ({Minute:u}).", instanceId, minute);
             }
         }
     }
@@ -111,7 +111,7 @@ public class SampleFlushService(IServiceProvider sp, SampleBufferRegistry regist
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "实例 {Id} SQL 模板落库失败（{Fingerprint}）", instanceId, t.Fingerprint);
+                Log.Error(ex, "{Id} örneğinde SQL şablonu kaydedilemedi ({Fingerprint}).", instanceId, t.Fingerprint);
             }
         }
     }

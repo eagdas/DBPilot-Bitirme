@@ -24,17 +24,17 @@ function opColor(op: string) {
         <span class="toggle">{{ node.children.length ? (expanded ? '▾' : '▸') : '·' }}</span>
         <a-tag :color="opColor(node.physicalOp)" class="op">{{ node.physicalOp }}</a-tag>
         <span class="logical">{{ node.logicalOp }}</span>
-        <a-tag v-if="node.parallel" color="gold">并行</a-tag>
-        <a-tag v-if="node.spillWarning" color="gold">Spill 溢出</a-tag>
+        <a-tag v-if="node.parallel" color="gold">Paralel</a-tag>
+        <a-tag v-if="node.spillWarning" color="gold">Diske taşma (Spill)</a-tag>
       </div>
       <div class="row2">
-        <span>子树开销 {{ fmtNum(node.subtreeCost, 2) }}</span>
-        <span>估计行 {{ fmtNum(node.estimateRows, 2) }}</span>
-        <span>执行次数 {{ fmtNum(node.estimateExecutions, 2) }}</span>
+        <span>Alt ağaç maliyeti {{ fmtNum(node.subtreeCost, 2) }}</span>
+        <span>Tahmini satır {{ fmtNum(node.estimateRows, 2) }}</span>
+        <span>Çalıştırma sayısı {{ fmtNum(node.estimateExecutions, 2) }}</span>
         <span v-if="node.objectName" class="obj" :title="node.objectName">{{ node.objectName }}</span>
       </div>
-      <div v-if="node.predicate" class="pred" :title="node.predicate">谓词：{{ node.predicate }}</div>
-      <div v-if="node.seekPredicates" class="pred seek" :title="node.seekPredicates">Seek：{{ node.seekPredicates.slice(0, 160) }}</div>
+      <div v-if="node.predicate" class="pred" :title="node.predicate">Koşul{{ node.predicate }}</div>
+      <div v-if="node.seekPredicates" class="pred seek" :title="node.seekPredicates">Seek: {{ node.seekPredicates.slice(0, 160) }}</div>
     </div>
     <div v-if="expanded && node.children.length" class="children">
       <PlanTreeNode v-for="(c, i) in node.children" :key="i" :node="c" :depth="(depth ?? 0) + 1" />

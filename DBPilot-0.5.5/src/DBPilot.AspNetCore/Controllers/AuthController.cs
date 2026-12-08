@@ -22,7 +22,7 @@ public class AuthController(AuthOptions options, AuthTicket ticket) : ApiControl
             || !string.Equals(request.Username, _options.Username, StringComparison.OrdinalIgnoreCase)
             || !PasswordHasher.Verify(request.Password, _options.PasswordHash))
         {
-            return StatusCode(StatusCodes.Status401Unauthorized, ApiResponse.Fail("用户名或密码错误", 401));
+            return StatusCode(StatusCodes.Status401Unauthorized, ApiResponse.Fail("Kullanıcı adı veya parola hatalı.", 401));
         }
 
         var expires = DateTime.UtcNow.AddHours(Math.Max(1, _options.ExpiresHours));

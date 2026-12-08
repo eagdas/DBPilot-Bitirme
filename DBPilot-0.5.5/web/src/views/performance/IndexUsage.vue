@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../locales/tr'
 import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
@@ -16,7 +17,7 @@ import StatCard from '../../components/StatCard.vue'
 import { CHART_COLORS, initChart, rebindChart } from '../../charts/echarts'
 import { useInstanceDatabases } from '../../composables/useInstanceDatabases'
 import { fitColumnWidth, MINUTE_COL_W } from '../../utils/fitColumnWidth'
-import { fmtTimeMinute } from '../../utils/format'
+import { fmtFixed, fmtNum, fmtPercent, fmtTimeMinute } from '../../utils/format'
 import { CAP, useEngineCaps } from '../../api/engine'
 
 // 实例来自顶栏全局上下文：首载/切换 → 重拉库列表 + 重查快照
@@ -156,7 +157,7 @@ function setBar(
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
-      valueFormatter: opts.valueSuffix ? (v: number) => `${v}${opts.valueSuffix}` : undefined,
+      valueFormatter: opts.valueSuffix ? (v: number) => `${fmtNum(v, 2)}${opts.valueSuffix}` : undefined,
     },
     legend: opts.legend ? { top: 0, itemWidth: 14, textStyle: { fontSize: 11 } } : undefined,
     xAxis: {
@@ -182,7 +183,7 @@ function setBar(
 }
 
 function renderCharts() {
-  setBar('fragDist', fragDistEl.value, ['<10%', '10~30%', '>30%', '无数据'],
+  setBar('fragDist', fragDistEl.value, ['<10%', '10~30%', '>30%', 'Veri yok'],
     [{ data: fragData.value, color: CHART_COLORS.primary }])
 
   setBar('usageTop', usageTopEl.value, usageTop.value.map(shortLabel), [
@@ -196,8 +197,8 @@ function renderCharts() {
     { rotate: 30, valueSuffix: '%' })
 
   // 空间变化趋势：同日多批次（凌晨 Job + 手动补采）时标签带时刻，否则只显示日期
-  const days = new Set(trendPoints.value.map(p => dayjs(p.snapshotTimeUtc).format('MM-DD')))
-  const fmt = days.size < trendPoints.value.length ? 'MM-DD HH:mm' : 'MM-DD'
+  const days = new Set(trendPoints.value.map(p => dayjs(p.snapshotTimeUtc).format(tr.date.short)))
+  const fmt = days.size < trendPoints.value.length ? tr.date.shortMinute : tr.date.short
   setBar('spaceTrend', spaceTrendEl.value,
     trendPoints.value.map(p => dayjs(p.snapshotTimeUtc).format(fmt)),
     [{ data: trendPoints.value.map(p => Math.round(p.totalPages * 8 / 1024)), color: CHART_COLORS.primary }],
@@ -258,7 +259,7 @@ async function recollect() {
   if (instanceId.value === undefined) return
   try {
     await recollectUsage(instanceId.value)
-    message.info('已触发采集，请耐心等待，勿重复点击；完成后「上次采集」时间会更新')
+    message.info('Toplama başlatıldı. İşlem tamamlandığında son toplama zamanı güncellenecek.')
   } catch {
     // 冷却拒绝：拦截器已弹错误提示
   }
@@ -269,9 +270,9 @@ async function recollect() {
 async function copySql(sql: string) {
   try {
     await navigator.clipboard.writeText(sql)
-    message.success('脚本已复制')
+    message.success('Betik kopyalandı.')
   } catch {
-    message.error('复制失败，请手动选择复制')
+    message.error('Kopyalama başarısız. Metni seçip elle kopyalayın.')
   }
 }
 
@@ -289,10 +290,10 @@ function exportUnused() {
       return acc
     }, {}),
   ).map(([db, list]) => `USE [${db}];\nGO\n${list
-    .map(i => `-- ${i.tableName}.${i.indexName} | 读 0 / 写 ${i.userUpdates} / ${i.usedPageCount ?? 0} 页\n${i.disableScript}`)
+    .map(i => `-- ${i.tableName}.${i.indexName} | Okuma 0 / yazma ${i.userUpdates} / ${i.usedPageCount ?? 0} sayfa\n${i.disableScript}`)
     .join('\n')}`)
   const blob = new Blob(
-    [`${sections.join('\n\n')}\n\n-- 保守方案：DISABLE 不删除数据，观察期（建议 ≥ 1 周）无异常后再评估删除\n`],
+    [`${sections.join('\n\n')}\n\n-- DISABLE veriyi silmez. En az bir haftalık gözlemden sonra indeksi kaldırmayı değerlendirin.\n`],
     { type: 'text/plain;charset=utf-8' },
   )
   const a = document.createElement('a')
@@ -307,24 +308,24 @@ function exportUnused() {
 function exportFrag() {
   const need = exportableFrag.value
   if (!need.length) {
-    message.info('没有需要处理的索引')
+    message.info('İşlem gerektiren indeks yok.')
     return
   }
   const sections = [
-    ['REBUILD（碎片率 > 30%）', need.filter(i => i.action === 2)],
-    ['REORGANIZE（碎片率 10% ~ 30%）', need.filter(i => i.action === 1)],
+    ['REBUILD (parçalanma > %30)', need.filter(i => i.action === 2)],
+    ['REORGANIZE (parçalanma %10–30)', need.filter(i => i.action === 1)],
   ]
     .filter(([, list]) => (list as IndexUsageSnapshotItem[]).length)
     .map(([title, list]) =>
       `-- ${title}\n${(list as IndexUsageSnapshotItem[]).map((i) => {
-        const head = `-- ${i.tableName}.${i.indexName} | 碎片 ${(i.avgFragmentationPercent ?? 0).toFixed(1)}% / ${i.usedPageCount ?? 0} 页${i.skipSmall ? ' | 小表：不建议处理，脚本已注释' : ''}`
+        const head = `-- ${i.tableName}.${i.indexName} | Parçalanma ${fmtPercent(i.avgFragmentationPercent ?? 0)} / ${i.usedPageCount ?? 0} sayfa${i.skipSmall ? ' | Küçük tablo: bakım önerilmez. Betik yorum satırına alındı.' : ''}`
         const script = i.skipSmall
           ? i.fragScript!.split('\n').map(l => `-- ${l}`).join('\n')
           : i.fragScript!
         return `${head}\n${script}`
       }).join('\n')}`)
   const useClause = dbName.value ? `USE [${dbName.value}];\nGO\n\n` : ''
-  const blob = new Blob([`${useClause}${sections.join('\n\n')}\n\n-- 建议业务低峰期执行；大表 REBUILD 优先 ONLINE（脚本已按实例版本自动处理）\n`], { type: 'text/plain;charset=utf-8' })
+  const blob = new Blob([`${useClause}${sections.join('\n\n')}\n\n-- İş yükünün düşük olduğu saatte çalıştırın. Büyük tablolarda sürüm destekliyorsa REBUILD ONLINE tercih edilir.\n`], { type: 'text/plain;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = `frag_scripts_${dbName.value || 'all'}.sql`
@@ -343,7 +344,7 @@ function ratio(v: number, total: number) {
 }
 
 function actionText(a: 0 | 1 | 2) {
-  return a === 2 ? 'REBUILD' : a === 1 ? 'REORGANIZE' : '无需处理'
+  return a === 2 ? 'REBUILD' : a === 1 ? 'REORGANIZE' : 'İşlem gerekmiyor'
 }
 
 function actionColor(a: 0 | 1 | 2) {
@@ -352,15 +353,15 @@ function actionColor(a: 0 | 1 | 2) {
 
 /** 维护操作的理由（阿里云口径） */
 function reasonText(r: IndexUsageSnapshotItem) {
-  if (r.action === 2) return '碎片率>30%'
-  if (r.action === 1) return '碎片率10%~30%'
-  if (r.isUnused) return '读=0 且写放大'
+  if (r.action === 2) return 'Parçalanma > %30'
+  if (r.action === 1) return 'Parçalanma %10–30'
+  if (r.isUnused) return 'Okuma yok, yazma maliyeti var'
   return '-'
 }
 
 /** 处理优先级：REBUILD 高 / REORGANIZE 中 / 未使用 低 */
 function priorityText(r: IndexUsageSnapshotItem) {
-  return r.action === 2 ? '高' : r.action === 1 ? '中' : r.isUnused ? '低' : '-'
+  return r.action === 2 ? 'Yüksek' : r.action === 1 ? 'Orta' : r.isUnused ? 'Düşük' : '-'
 }
 
 function priorityColor(r: IndexUsageSnapshotItem) {
@@ -387,72 +388,72 @@ onMounted(async () => {
     <a-card>
       <!-- 工具栏：库 + 重新采集 + 导出（实例在顶栏全局选择） -->
       <div class="toolbar" style="margin-bottom: 16px">
-        <span>数据库：</span>
+        <span>Veritabanı</span>
         <a-select
           v-model:value="dbName"
           style="width: 200px"
-          placeholder="选择数据库"
+          placeholder="Veritabanı seçin"
           :loading="dbLoading"
           :options="dbOptions"
           @change="loadSnapshot"
         />
-        <a-tooltip title="全部库视图下额外排除 master/model/msdb/tempdb 的索引（选具体库时无效）">
+        <a-tooltip title="Tüm veritabanları görünümünde master, model, msdb ve tempdb indekslerini hariç tutar.">
           <a-switch
             v-model:checked="excludeSystemDb"
-            checked-children="排除系统库"
-            un-checked-children="含系统库"
+            checked-children="Sistem veritabanlarını hariç tut"
+            un-checked-children="Sistem veritabanları dahil"
             :disabled="!!dbName"
             @change="loadSnapshot"
           />
         </a-tooltip>
-        <a-button :loading="loading" :disabled="instanceId === undefined" @click="loadSnapshot">刷新</a-button>
-        <a-button type="primary" :loading="loading" :disabled="instanceId === undefined" @click="recollect">重新采集</a-button>
-        <a-button :disabled="!exportableUnused.length" @click="exportUnused">导出未使用脚本</a-button>
-        <a-button v-if="!noFrag" :disabled="!exportableFrag.length" @click="exportFrag">导出碎片脚本</a-button>
+        <a-button :loading="loading" :disabled="instanceId === undefined" @click="loadSnapshot">Yenile</a-button>
+        <a-button type="primary" :loading="loading" :disabled="instanceId === undefined" @click="recollect">Yeniden topla</a-button>
+        <a-button :disabled="!exportableUnused.length" @click="exportUnused">Kullanılmayan indeks betiğini kopyala</a-button>
+        <a-button v-if="!noFrag" :disabled="!exportableFrag.length" @click="exportFrag">Parçalanma bakım betiğini kopyala</a-button>
         <span class="text-tertiary" style="margin-left: auto">
-          上次采集：{{ snapshotResult?.snapshotTimeUtc ? fmtTimeMinute(snapshotResult.snapshotTimeUtc) : '暂无快照（每日 03:10 采集）' }}
+          Son toplama:{{ snapshotResult?.snapshotTimeUtc ? fmtTimeMinute(snapshotResult.snapshotTimeUtc) : 'Anlık görüntü yok. Her gün 03.10’da toplanır.' }}
         </span>
       </div>
 
       <!-- 总览统计（对齐阿里云；附注走 hint 提示；MySQL 无碎片卡降为三列） -->
       <div v-if="overview" class="overview-grid" :style="noFrag ? 'grid-template-columns: repeat(3, minmax(0, 1fr))' : undefined">
         <StatCard
-          title="索引总量"
+          title="Toplam indeks"
           :value="overview.total"
-          unit="条"
-          :hint="`总空间 ${overview.totalSpaceMb.toFixed(1)} MB`"
+          unit="kayıt"
+          :hint="`Toplam alan ${fmtFixed(overview.totalSpaceMb, 1)} MB`"
         />
         <StatCard
-          title="总页数"
+          title="Toplam sayfa"
           :value="overview.totalPages"
-          :hint="snapshotResult?.snapshotTimeUtc ? `数据更新于 ${fmtTimeMinute(snapshotResult.snapshotTimeUtc)}` : '暂无快照（每日采集）'"
+          :hint="snapshotResult?.snapshotTimeUtc ? `Son güncelleme ${fmtTimeMinute(snapshotResult.snapshotTimeUtc)}` : 'Anlık görüntü yok. Her gün toplanır.'"
         />
-        <StatCard v-if="!noFrag" title="碎片率>30%" :value="overview.fragOver30Count" unit="条" />        <StatCard
-          title="查找<100"
-          :value="`${overview.lowReadCount} 条`"
-          :hint="`读占比<10%：${overview.lowReadRatioCount} 条`"
+        <StatCard v-if="!noFrag" title="Parçalanma > %30" :value="overview.fragOver30Count" unit="kayıt" />        <StatCard
+          title="Arama < 100"
+          :value="`${overview.lowReadCount} kayıt`"
+          :hint="`Okuma payı < %10:${overview.lowReadRatioCount} kayıt`"
         />
       </div>
 
       <!-- 四张图卡（对齐阿里云；MySQL 无碎片双卡，余两卡各占半行） -->
       <a-row v-if="overview" :gutter="12" style="margin-bottom: 16px">
         <a-col v-if="!noFrag" :span="6">
-          <a-card size="small" title="碎片率分布">
+          <a-card size="small" title="Parçalanma dağılımı">
             <div ref="fragDistEl" style="height: 160px"></div>
           </a-card>
         </a-col>
         <a-col :span="noFrag ? 12 : 6">
-          <a-card size="small" title="使用率 Top10（读次数）">
+          <a-card size="small" title="Okuma sayısına göre ilk 10 indeks">
             <div ref="usageTopEl" style="height: 160px"></div>
           </a-card>
         </a-col>
         <a-col v-if="!noFrag" :span="6">
-          <a-card size="small" title="Top10 碎片率">
+          <a-card size="small" title="En çok parçalanan 10 indeks">
             <div ref="fragTopEl" style="height: 160px"></div>
           </a-card>
         </a-col>
         <a-col :span="noFrag ? 12 : 6">
-          <a-card size="small" title="空间变化趋势">
+          <a-card size="small" title="Alan kullanım trendi">
             <div ref="spaceTrendEl" style="height: 160px"></div>
           </a-card>
         </a-col>
@@ -463,50 +464,50 @@ onMounted(async () => {
         type="info"
         show-icon
         style="margin-bottom: 16px"
-        message="暂无快照数据：每日自动采集，或点击「重新采集」立即执行"
+        message="Anlık görüntü yok. Günlük toplamayı bekleyin veya Yeniden topla seçeneğini kullanın."
       />
 
       <!-- 筛选 -->
       <div class="toolbar" style="margin-bottom: 12px">
         <a-radio-group v-model:value="filter" button-style="solid">
-          <a-radio-button value="all">全部（{{ totalCount }}）</a-radio-button>
-          <a-radio-button value="unused">未使用（{{ unusedCount }}）</a-radio-button>
-          <a-radio-button v-if="!noFrag" value="frag">需碎片处理（{{ fragNeedCount }}）</a-radio-button>
+          <a-radio-button value="all">Tümü ({{ totalCount }})</a-radio-button>
+          <a-radio-button value="unused">Kullanılmayan ({{ unusedCount }})</a-radio-button>
+          <a-radio-button v-if="!noFrag" value="frag">Bakım gereken ({{ fragNeedCount }})</a-radio-button>
         </a-radio-group>
       </div>
 
       <!-- 过滤条件（对齐阿里云；空 = 不过滤；折叠面板收纳） -->
       <a-collapse :active-key="showFilters ? ['filters'] : []" ghost @change="(keys: any) => showFilters = keys.length > 0">
-        <a-collapse-panel key="filters" header="过滤条件">
+        <a-collapse-panel key="filters" header="Filtreler">
           <template #header>
-            <span>过滤条件</span>
-            <a-tag v-if="activeFilterCount" color="blue" style="margin-left: 8px">{{ activeFilterCount }} 项生效</a-tag>
+            <span>Filtreler</span>
+            <a-tag v-if="activeFilterCount" color="blue" style="margin-left: 8px">{{ activeFilterCount }} etkin</a-tag>
           </template>
           <div class="toolbar">
-            <span class="text-tertiary">表名称：</span>
-            <a-input v-model:value="conditions.tableName" placeholder="模糊匹配" allowClear style="width: 130px" />
-            <span class="text-tertiary">索引名称：</span>
-            <a-input v-model:value="conditions.indexName" placeholder="模糊匹配" allowClear style="width: 130px" />
+            <span class="text-tertiary">Tablo adı</span>
+            <a-input v-model:value="conditions.tableName" placeholder="Aranan metin" allowClear style="width: 130px" />
+            <span class="text-tertiary">İndeks adı</span>
+            <a-input v-model:value="conditions.indexName" placeholder="Aranan metin" allowClear style="width: 130px" />
             <template v-if="!noFrag">
-              <span class="text-tertiary">碎片率 ≥</span>
-              <a-input-number v-model:value="conditions.frag" :min="0" allowClear placeholder="不限" style="width: 80px" />
+              <span class="text-tertiary">Parçalanma ≥</span>
+              <a-input-number v-model:value="conditions.frag" :min="0" decimal-separator="," allowClear placeholder="Sınır yok" style="width: 80px" />
               <span>%</span>
             </template>
-            <span class="text-tertiary">大小 ≥</span>
-            <a-input-number v-model:value="conditions.sizeMb" :min="0" allowClear placeholder="不限" style="width: 90px" />
+            <span class="text-tertiary">Boyut ≥</span>
+              <a-input-number v-model:value="conditions.sizeMb" :min="0" decimal-separator="," allowClear placeholder="Sınır yok" style="width: 90px" />
             <span>MB</span>
-            <span class="text-tertiary">页数 ≥</span>
-            <a-input-number v-model:value="conditions.pages" :min="0" allowClear placeholder="不限" style="width: 80px" />
-            <span>页</span>
-            <span class="text-tertiary">查找 ≥</span>
-            <a-input-number v-model:value="conditions.seeks" :min="0" allowClear placeholder="不限" style="width: 80px" />
-            <span>次</span>
-            <span class="text-tertiary">扫描 ≥</span>
-            <a-input-number v-model:value="conditions.scans" :min="0" allowClear placeholder="不限" style="width: 80px" />
-            <span>次</span>
-            <span class="text-tertiary">书签查找 ≥</span>
-            <a-input-number v-model:value="conditions.lookups" :min="0" allowClear placeholder="不限" style="width: 80px" />
-            <span>次</span>
+            <span class="text-tertiary">Sayfa sayısı ≥</span>
+            <a-input-number v-model:value="conditions.pages" :min="0" allowClear placeholder="Sınır yok" style="width: 80px" />
+            <span>sayfa</span>
+            <span class="text-tertiary">Arama ≥</span>
+            <a-input-number v-model:value="conditions.seeks" :min="0" allowClear placeholder="Sınır yok" style="width: 80px" />
+            <span>kez</span>
+            <span class="text-tertiary">Tarama ≥</span>
+            <a-input-number v-model:value="conditions.scans" :min="0" allowClear placeholder="Sınır yok" style="width: 80px" />
+            <span>kez</span>
+            <span class="text-tertiary">Satır araması ≥</span>
+            <a-input-number v-model:value="conditions.lookups" :min="0" allowClear placeholder="Sınır yok" style="width: 80px" />
+            <span>kez</span>
           </div>
         </a-collapse-panel>
       </a-collapse>
@@ -515,36 +516,36 @@ onMounted(async () => {
         :data-source="rows"
         :loading="loading"
         :row-key="(r: any) => `${r.dbName}.${r.tableName}.${r.indexName}`"
-        :pagination="{ current: page, pageSize: 20, showTotal: (t: number) => `共 ${t} 条` }"
+        :pagination="{ current: page, pageSize: 20, showTotal: (t: number) => `Toplam ${t} kayıt` }"
         :scroll="{ x: 1060 + tableColW + indexColW + colsColW + MINUTE_COL_W }"
         size="small"
         @change="(p: any) => page = p.current"
       >
-        <a-table-column title="序号" :width="48" align="center">
+        <a-table-column title="Sıra" :width="48" align="center">
           <template #default="{ index }">{{ (page - 1) * 20 + index + 1 }}</template>
         </a-table-column>
-        <a-table-column title="表" :width="tableColW">
-          <template #default="{ record }"><EllipsisText :text="`${record.dbName}.${record.tableName}`" viewer-title="表" mono /></template>
+        <a-table-column title="Tablo" :width="tableColW">
+          <template #default="{ record }"><EllipsisText :text="`${record.dbName}.${record.tableName}`" viewer-title="Tablo" mono /></template>
         </a-table-column>
-        <a-table-column title="索引" :width="indexColW">
+        <a-table-column title="İndeks" :width="indexColW">
           <template #default="{ record }">
-            <div class="oneline" :title="[record.indexName, record.isUnique ? 'UQ' : '', record.isUnused ? '未使用' : ''].filter(Boolean).join(' ｜ ')">
+            <div class="oneline" :title="[record.indexName, record.isUnique ? 'UQ' : '', record.isUnused ? 'Kullanılmıyor' : ''].filter(Boolean).join('  |  ')">
               <span>{{ record.indexName }}</span>
               <a-tag v-if="record.isUnique" color="purple" style="margin-left: 4px">UQ</a-tag>
-              <a-tag v-if="record.isUnused" color="red" style="margin-left: 4px">未使用</a-tag>
+              <a-tag v-if="record.isUnused" color="red" style="margin-left: 4px">Kullanılmıyor</a-tag>
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="处理碎片率" :width="90" :sorter="(a: any, b: any) => (a.avgFragmentationPercent ?? -1) - (b.avgFragmentationPercent ?? -1)">
+        <a-table-column title="Parçalanma bakımı" :width="90" :sorter="(a: any, b: any) => (a.avgFragmentationPercent ?? -1) - (b.avgFragmentationPercent ?? -1)">
           <template #default="{ record }">
             <div v-if="record.avgFragmentationPercent != null" class="numcell">
               <div class="numbar" :style="{ width: `${Math.min(100, Math.round(record.avgFragmentationPercent))}%`, ...fragBarStyle(record.avgFragmentationPercent) }"></div>
-              <span :style="fragTextStyle(record.avgFragmentationPercent)">{{ record.avgFragmentationPercent.toFixed(1) }}%</span>
+              <span :style="fragTextStyle(record.avgFragmentationPercent)">{{ fmtPercent(record.avgFragmentationPercent) }}</span>
             </div>
             <span v-else class="text-disabled">-</span>
           </template>
         </a-table-column>
-        <a-table-column title="大小(MB)" :width="85" :sorter="(a: any, b: any) => (a.usedPageCount ?? 0) - (b.usedPageCount ?? 0)">
+        <a-table-column title="Boyut (MB)" :width="85" :sorter="(a: any, b: any) => (a.usedPageCount ?? 0) - (b.usedPageCount ?? 0)">
           <template #default="{ record }">
             <div class="numcell">
               <div class="numbar" :style="{ width: barWidth(sizeMb(record), maxSizeMb) }"></div>
@@ -552,57 +553,57 @@ onMounted(async () => {
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="维护操作" :width="110">
+        <a-table-column title="Bakım işlemi" :width="110">
           <template #default="{ record }">
-            <a-tooltip v-if="record.action !== 0 && record.skipSmall" title="页数 < 1000，小表不建议处理（收益低于维护成本）">
-              <a-tag>{{ actionText(record.action) }} ·小表</a-tag>
+            <a-tooltip v-if="record.action !== 0 && record.skipSmall" title="1.000 sayfadan küçük tablolarda bakım maliyeti faydayı aşabilir.">
+              <a-tag>{{ actionText(record.action) }} · Küçük tablo</a-tag>
             </a-tooltip>
             <a-tag v-else-if="record.action !== 0" :color="actionColor(record.action)">{{ actionText(record.action) }}</a-tag>
             <span v-else class="text-disabled">-</span>
           </template>
         </a-table-column>
-        <a-table-column title="理由" :width="105">
+        <a-table-column title="Gerekçe" :width="105">
           <template #default="{ record }">
             <span class="oneline" :class="reasonText(record) === '-' ? 'text-disabled' : ''" :title="reasonText(record) === '-' ? undefined : reasonText(record)">{{ reasonText(record) }}</span>
           </template>
         </a-table-column>
-        <a-table-column title="优先级" :width="58" align="center">
+        <a-table-column title="Öncelik" :width="58" align="center">
           <template #default="{ record }">
             <a-tag v-if="priorityText(record) !== '-'" :color="priorityColor(record)">{{ priorityText(record) }}</a-tag>
             <span v-else class="text-disabled">-</span>
           </template>
         </a-table-column>
-        <a-table-column title="页数" data-index="usedPageCount" :width="70" :sorter="(a: any, b: any) => (a.usedPageCount ?? 0) - (b.usedPageCount ?? 0)">
+        <a-table-column title="Sayfa sayısı" data-index="usedPageCount" :width="70" :sorter="(a: any, b: any) => (a.usedPageCount ?? 0) - (b.usedPageCount ?? 0)">
           <template #default="{ record }">{{ record.usedPageCount ?? '-' }}</template>
         </a-table-column>
-        <a-table-column title="查找" data-index="userSeeks" :width="90" :sorter="(a: any, b: any) => a.userSeeks - b.userSeeks">
-          <template #default="{ record }"><div class="oneline" :title="`${record.userSeeks}（占读写总量 ${ratio(record.userSeeks, totalOps(record)) || '0'}）`">{{ record.userSeeks }} <span class="ratiotxt">{{ ratio(record.userSeeks, totalOps(record)) }}</span></div></template>
+        <a-table-column title="Arama" data-index="userSeeks" :width="90" :sorter="(a: any, b: any) => a.userSeeks - b.userSeeks">
+          <template #default="{ record }"><div class="oneline" :title="`${record.userSeeks}(Okuma ve yazma payı ${ratio(record.userSeeks, totalOps(record)) || '0'})`">{{ record.userSeeks }} <span class="ratiotxt">{{ ratio(record.userSeeks, totalOps(record)) }}</span></div></template>
         </a-table-column>
-        <a-table-column title="扫描" data-index="userScans" :width="90" :sorter="(a: any, b: any) => a.userScans - b.userScans">
-          <template #default="{ record }"><div class="oneline" :title="`${record.userScans}（占读写总量 ${ratio(record.userScans, totalOps(record)) || '0'}）`">{{ record.userScans }} <span class="ratiotxt">{{ ratio(record.userScans, totalOps(record)) }}</span></div></template>
+        <a-table-column title="Tarama" data-index="userScans" :width="90" :sorter="(a: any, b: any) => a.userScans - b.userScans">
+          <template #default="{ record }"><div class="oneline" :title="`${record.userScans}(Okuma ve yazma payı ${ratio(record.userScans, totalOps(record)) || '0'})`">{{ record.userScans }} <span class="ratiotxt">{{ ratio(record.userScans, totalOps(record)) }}</span></div></template>
         </a-table-column>
-        <a-table-column title="书签查找" data-index="userLookups" :width="90" :sorter="(a: any, b: any) => a.userLookups - b.userLookups">
-          <template #default="{ record }"><div class="oneline" :title="`${record.userLookups}（占读写总量 ${ratio(record.userLookups, totalOps(record)) || '0'}）`">{{ record.userLookups }} <span class="ratiotxt">{{ ratio(record.userLookups, totalOps(record)) }}</span></div></template>
+        <a-table-column title="Satır araması" data-index="userLookups" :width="90" :sorter="(a: any, b: any) => a.userLookups - b.userLookups">
+          <template #default="{ record }"><div class="oneline" :title="`${record.userLookups}(Okuma ve yazma payı ${ratio(record.userLookups, totalOps(record)) || '0'})`">{{ record.userLookups }} <span class="ratiotxt">{{ ratio(record.userLookups, totalOps(record)) }}</span></div></template>
         </a-table-column>
-        <a-table-column title="更新" data-index="userUpdates" :width="90" :sorter="(a: any, b: any) => a.userUpdates - b.userUpdates">
-          <template #default="{ record }"><div class="oneline" :title="`${record.userUpdates}（占读写总量 ${ratio(record.userUpdates, totalOps(record)) || '0'}）`">{{ record.userUpdates }} <span class="ratiotxt">{{ ratio(record.userUpdates, totalOps(record)) }}</span></div></template>
+        <a-table-column title="Güncelleme" data-index="userUpdates" :width="90" :sorter="(a: any, b: any) => a.userUpdates - b.userUpdates">
+          <template #default="{ record }"><div class="oneline" :title="`${record.userUpdates}(Okuma ve yazma payı ${ratio(record.userUpdates, totalOps(record)) || '0'})`">{{ record.userUpdates }} <span class="ratiotxt">{{ ratio(record.userUpdates, totalOps(record)) }}</span></div></template>
         </a-table-column>
-        <a-table-column title="主键" :width="52" align="center">
-          <template #default="{ record }">{{ record.isPrimaryKey ? '是' : '否' }}</template>
+        <a-table-column title="Birincil anahtar" :width="52" align="center">
+          <template #default="{ record }">{{ record.isPrimaryKey ? 'Evet' : 'Hayır' }}</template>
         </a-table-column>
-        <a-table-column title="列" :width="colsColW">
-          <template #default="{ record }"><EllipsisText :text="record.keyColumns" viewer-title="索引列" mono /></template>
+        <a-table-column title="Sütun" :width="colsColW">
+          <template #default="{ record }"><EllipsisText :text="record.keyColumns" viewer-title="İndeks sütunları" mono /></template>
         </a-table-column>
-        <a-table-column title="最近读" :width="MINUTE_COL_W">
+        <a-table-column title="Son okuma" :width="MINUTE_COL_W">
           <template #default="{ record }">{{ fmtTimeMinute(record.lastUserSeek ?? record.lastUserScan) }}</template>
         </a-table-column>
-        <a-table-column title="操作" :width="82" fixed="right">
+        <a-table-column title="İşlemler" :width="82" fixed="right">
           <template #default="{ record }">
             <a-tooltip v-if="record.disableScript" :title="record.disableScript">
-              <a @click="copySql(record.disableScript)">禁用脚本</a>
+              <a @click="copySql(record.disableScript)">Devre dışı bırakma betiği</a>
             </a-tooltip>
             <a-tooltip v-else-if="!noFrag && record.fragScript" :title="record.fragScript">
-              <a @click="copySql(record.fragScript)">碎片脚本</a>
+              <a @click="copySql(record.fragScript)">Parçalanma bakım betiği</a>
             </a-tooltip>
             <span v-else>-</span>
           </template>

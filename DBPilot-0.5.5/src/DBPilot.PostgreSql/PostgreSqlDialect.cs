@@ -19,7 +19,7 @@ public sealed class PostgreSqlDialect : IPlatformDialect
         "minute" => $"date_trunc('minute', {column} AT TIME ZONE 'utc')",
         "hour"   => $"date_trunc('hour', {column} AT TIME ZONE 'utc')",
         "day"    => $"date_trunc('day', {column} AT TIME ZONE 'utc')",
-        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "未知桶粒度"),
+        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Bilinmeyen örnekleme aralığı."),
     };
 
     public string DeadlockPageCountSql(string condSql) => $"""

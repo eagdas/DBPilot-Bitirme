@@ -43,14 +43,14 @@ public class SlowSqlCollectService(IServiceProvider sp, AesGcmCrypto crypto, IDa
         // 自动探测到 XE 目录的实例（串行段回写 xe_file_path，探测成功一拍后本门槛不再进入）
         var detected = new ConcurrentDictionary<int, string>();
 
-        await CollectRunner.ForEachEnabledAsync(entities, states, options, "慢SQL采集", ct, async (e, token) =>
+        await CollectRunner.ForEachEnabledAsync(entities, states, options, "yavaş sorgu toplama", ct, async (e, token) =>
         {
             // 无慢SQL事件通道的引擎（能力矩阵 slowSqlEvents=none，如 PostgreSQL）：采集整段跳过——
             // 降级形态（Top SQL 模板榜）走 top_sql_delta 聚合查询，不跑采集也不写 last_error 标注
             if (registry.CapabilityOf(e.Engine, DbpilotCapabilityKeys.SlowSqlEvents) == DbpilotCapabilityLevel.None)
                 return;
 
-            var state = states.Of(e.Id, "慢SQL采集");
+            var state = states.Of(e.Id, "yavaş sorgu toplama");
 
             // XE 门槛按引擎能力矩阵判定（SQL Server 走 XE 文件会话，MySQL 走 slow_log 表；
             // Supports 内含 engine 空/白 = sqlserver 兜底）。目录留空时自动探测（兑现界面"留空自动探测"承诺）：
@@ -63,17 +63,17 @@ public class SlowSqlCollectService(IServiceProvider sp, AesGcmCrypto crypto, IDa
                     var meta = await provider.ProbeAsync(InstanceConfigResolver.ToConfig(crypto, e), token);
                     if (string.IsNullOrWhiteSpace(meta.DefaultLogPath))
                     {
-                        flags[e.Id] = "慢SQL明细采集不可用：实例未配置 XE 文件目录（xe_file_path）且自动探测失败，请手动填写";
+                        flags[e.Id] = "Yavaş sorgu ayrıntıları toplanamıyor. XE dosya dizini (xe_file_path) yapılandırılmamış ve otomatik saptanamadı. Dizin yolunu girin.";
                         return;
                     }
                     e.XeFilePath = meta.DefaultLogPath;
                     detected[e.Id] = meta.DefaultLogPath;
-                    Log.Information("实例 {Id} 自动探测 XE 文件目录：{Path}", e.Id, meta.DefaultLogPath);
+                    Log.Information("{Id} örneğinin XE dizini bulundu: {Path}", e.Id, meta.DefaultLogPath);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
                 {
-                    flags[e.Id] = "慢SQL明细采集不可用：实例未配置 XE 文件目录（xe_file_path）且自动探测失败，请手动填写";
-                    Log.Debug(ex, "实例 {Id} XE 目录自动探测失败", e.Id);
+                    flags[e.Id] = "Yavaş sorgu ayrıntıları toplanamıyor. XE dosya dizini (xe_file_path) yapılandırılmamış ve otomatik saptanamadı. Dizin yolunu girin.";
+                    Log.Debug(ex, "{Id} örneğinin XE dizini otomatik saptanamadı.", e.Id);
                     return;
                 }
             }
@@ -95,7 +95,7 @@ public class SlowSqlCollectService(IServiceProvider sp, AesGcmCrypto crypto, IDa
                     .OfType<SlowSqlRecord>()
                     .ToList();
                 if (records.Count > 0)
-                    Log.Information("实例 {Id} 慢SQL增量读取 {Events} 条事件，解析有效 {Records} 条", e.Id, read.Records?.Count ?? read.Events.Count, records.Count);
+                    Log.Information("{Id} örneğinde {Events} yeni yavaş sorgu olayı okundu. {Records} geçerli kayıt ayrıştırıldı.", e.Id, read.Records?.Count ?? read.Events.Count, records.Count);
                 if (records.Count > 0) parsed.Add((e.Id, records));
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
@@ -107,12 +107,12 @@ public class SlowSqlCollectService(IServiceProvider sp, AesGcmCrypto crypto, IDa
             finally
             {
                 if (failure != null)
-                    flags[e.Id] = $"慢SQL明细采集不可用：{failure.GetDeepestException().Message.Sub(500)}";
+                    flags[e.Id] = $"Yavaş sorgu ayrıntıları toplanamıyor: {failure.GetDeepestException().Message.Sub(500)}";
             }
         });
 
         // 平台库写串行：状态标注 + 探测目录回填 + 落库；落库失败回退游标（下轮全量重扫该窗口，±3ms 指纹判重保证幂等）
-        var persisted = await CollectRunner.PersistAsync("慢SQL落库失败", async () =>
+        var persisted = await CollectRunner.PersistAsync("Yavaş sorgular kaydedilemedi.", async () =>
         {
             foreach (var (id, error) in flags)
                 db.SqlQuery<int>(

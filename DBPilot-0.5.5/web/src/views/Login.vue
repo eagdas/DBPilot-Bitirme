@@ -5,6 +5,7 @@ import { message } from 'ant-design-vue'
 import { useAuthStore } from '../stores/auth'
 import { chromeTheme } from '../theme/antdTheme'
 import BrandMark from '../components/BrandMark.vue'
+import { tr } from '../locales/tr'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -14,13 +15,13 @@ const loading = ref(false)
 
 async function onSubmit() {
   if (!form.username || !form.password) {
-    message.warning('请输入用户名和密码')
+    message.warning(tr.auth.missingCredentials)
     return
   }
   loading.value = true
   try {
     await auth.login(form.username, form.password)
-    message.success('登录成功')
+    message.success(tr.auth.loggedIn)
     router.push('/')
   } finally {
     loading.value = false
@@ -37,25 +38,26 @@ async function onSubmit() {
         <BrandMark :size="48" />
         <div class="brand-name"><span class="db">DB</span><span class="pilot">Pilot</span></div>
       </div>
-      <div class="subtitle">数据库自治诊断平台</div>
+      <div class="subtitle">{{ tr.auth.title }}</div>
       <a-card class="login-card" :bordered="false">
         <a-form layout="vertical" @finish="onSubmit">
-          <a-form-item label="用户名">
-            <a-input v-model:value="form.username" placeholder="用户名" @press-enter="onSubmit" />
+          <a-form-item :label="tr.auth.username">
+            <a-input v-model:value="form.username" :placeholder="tr.auth.username" autocomplete="username" @press-enter="onSubmit" />
           </a-form-item>
-          <a-form-item label="密码">
+          <a-form-item :label="tr.auth.password">
             <a-input-password
               v-model:value="form.password"
-              placeholder="密码"
+              :placeholder="tr.auth.password"
+              autocomplete="current-password"
               @press-enter="onSubmit"
             />
           </a-form-item>
           <a-button type="primary" block :loading="loading" html-type="submit" @click="onSubmit">
-            登 录
+            {{ tr.auth.login }}
           </a-button>
         </a-form>
       </a-card>
-      <div class="features">性能洞察 · 锁诊断 · 慢日志</div>
+      <div class="features">Performans analizi · Kilit analizi · Yavaş sorgular</div>
       </div>
     </div>
   </a-config-provider>

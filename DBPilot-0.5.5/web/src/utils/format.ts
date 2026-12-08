@@ -1,42 +1,46 @@
 import dayjs from 'dayjs'
+import { tr } from '../locales/tr'
 
-/**
- * 全站统一格式化函数（原各页 22 处局部 fmt* 收敛于此）。
- * 空值占位统一 '-'；表格时间列约定带年份完整格式。
- */
-
-/** 时间：默认完整格式 'YYYY-MM-DD HH:mm:ss'；其他形态传 fmt（如 'HH:mm:ss'） */
-export function fmtTime(t?: string | null, fmt = 'YYYY-MM-DD HH:mm:ss') {
+export function fmtTime(t?: string | null, fmt: string = tr.date.full) {
   return t ? dayjs(t).format(fmt) : '-'
 }
 
-/** 时间：分钟档（心跳/快照/编译时刻等不关心秒的场景） */
 export function fmtTimeMinute(t?: string | null) {
-  return fmtTime(t, 'YYYY-MM-DD HH:mm')
+  return fmtTime(t, tr.date.minute)
 }
 
-/** 毫秒时长（带单位）：≥10s 显示秒 1 位小数，否则 `1,234ms`（表格/文本场景通用，值自带单位） */
+
 export function fmtMsUnit(ms?: number | null) {
   if (ms == null) return '-'
-  if (ms >= 10_000) return `${(ms / 1000).toFixed(1)}s`
-  return `${Math.round(ms).toLocaleString()}ms`
+  return ms >= 10_000
+    ? `${fmtFixed(ms / 1000, 1)} ${tr.units.seconds}`
+    : `${fmtNum(ms, 1)} ${tr.units.milliseconds}`
 }
 
-/** 秒时长三段式：`45s` / `1m40s` / `1h30m`（floor 语义，不用 round） */
 export function fmtDur(s: number) {
-  if (s < 90) return `${s}s`
-  if (s < 5400) return `${Math.floor(s / 60)}m${s % 60}s`
-  return `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m`
+  if (s < 90) return `${fmtNum(s, 2)} ${tr.units.seconds}`
+  if (s < 5400) return `${Math.floor(s / 60)} ${tr.units.minutes} ${fmtNum(s % 60, 2)} ${tr.units.seconds}`
+  return `${Math.floor(s / 3600)} ${tr.units.hours} ${Math.floor((s % 3600) / 60)} ${tr.units.minutes}`
 }
 
 /** 毫秒 → 秒（两位小数，慢SQL 阿里云口径） */
 export function fmtSec(ms?: number | null) {
-  return ms == null ? '-' : (ms / 1000).toFixed(2)
+  return ms == null ? '-' : fmtFixed(ms / 1000, 2)
 }
 
 /** 数值千分位；maxFractionDigits 控制小数上限 */
 export function fmtNum(n?: number | null, maxFractionDigits = 0) {
-  return n == null ? '-' : n.toLocaleString(undefined, { maximumFractionDigits: maxFractionDigits })
+  return n == null ? '-' : n.toLocaleString(tr.locale, { maximumFractionDigits: maxFractionDigits })
+}
+
+export function fmtFixed(n?: number | null, digits = 2) {
+  return n == null ? '-' : n.toLocaleString(tr.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+export function fmtPercent(percent?: number | null, digits = 1) {
+  return percent == null ? '-' : (percent / 100).toLocaleString(tr.locale, {
+    style: 'percent', minimumFractionDigits: digits, maximumFractionDigits: digits,
+  })
 }
 
 /** 平均值（保留 1 位小数） */
@@ -48,5 +52,5 @@ export function fmtAvg(n?: number | null) {
  *  尾巴形态恒为 "| 45.67%"（8~10 字符）——带尾巴的表格列宽按「主值约 12 字符 + 尾巴」预算 150px；
  *  0 / NULL 不显示 */
 export function fmtPct(p?: number | null) {
-  return p != null && p > 0 ? `| ${p.toFixed(2)}%` : ''
+  return p != null && p > 0 ? `| ${fmtPercent(p, 2)}` : ''
 }

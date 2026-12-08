@@ -12,10 +12,10 @@ public class GlobalExceptionFilter(ILogger<GlobalExceptionFilter> logger) : Exce
     public override void OnException(ExceptionContext context)
     {
         var deepest = context.Exception.GetDeepestException();
-        logger.LogError(deepest, "未处理异常：{Method} {Path}",
+        logger.LogError(deepest, "İşlenmeyen hata: {Method} {Path}",
             context.HttpContext.Request.Method, context.HttpContext.Request.Path);
 
-        context.Result = new ObjectResult(ApiResponse.Fail("服务器内部错误", 500))
+        context.Result = new ObjectResult(ApiResponse.Fail("Sunucu işlemi tamamlayamadı.", 500))
         {
             StatusCode = StatusCodes.Status500InternalServerError
         };

@@ -28,10 +28,10 @@ const current = computed<InstanceItem | undefined>(() =>
   instances.value.find(i => i.id === instanceId.value))
 
 const STATUS_META: Record<number, { label: string; color: string }> = {
-  0: { label: '未知', color: 'default' },
-  1: { label: '在线', color: 'success' },
-  2: { label: '退避中', color: 'warning' },
-  3: { label: '离线', color: 'error' },
+  0: { label: 'Bilinmiyor', color: 'default' },
+  1: { label: 'Çevrimiçi', color: 'success' },
+  2: { label: 'Yeniden deneme bekleniyor', color: 'warning' },
+  3: { label: 'Çevrimdışı', color: 'error' },
 }
 const statusMeta = computed(() => STATUS_META[current.value?.status ?? 0])
 
@@ -59,12 +59,12 @@ interface CardDef { key: string; title: string; field: keyof MetricsTrend; tone?
 const allCards: CardDef[] = [
   { key: 'qps', title: 'QPS', field: 'qps', tone: 'primary' },
   { key: 'tps', title: 'TPS', field: 'tps' },
-  { key: 'conn', title: '连接数', field: 'userConnections' },
-  { key: 'cpu', title: 'CPU 利用率（%）', field: 'cpuUsagePct', capKey: CAP.osCpuMem },
-  { key: 'mem', title: '内存利用率（%）', field: 'memUsagePct', capKey: CAP.osCpuMem },
-  { key: 'hit', title: '缓存命中率（%）', field: 'bufferCacheHitRatioPct', tone: 'success' },
-  { key: 'blocked', title: '阻塞进程数', field: 'blockedProcesses', capKey: CAP.blockedProcesses, tone: 'warning' },
-  { key: 'deadlock', title: '死锁（次/秒）', field: 'deadlocksPerSec', tone: 'danger' },
+  { key: 'conn', title: 'Bağlantı sayısı', field: 'userConnections' },
+  { key: 'cpu', title: 'CPU kullanımı (%)', field: 'cpuUsagePct', capKey: CAP.osCpuMem },
+  { key: 'mem', title: 'Bellek kullanımı (%)', field: 'memUsagePct', capKey: CAP.osCpuMem },
+  { key: 'hit', title: 'Önbellek isabet oranı (%)', field: 'bufferCacheHitRatioPct', tone: 'success' },
+  { key: 'blocked', title: 'Engellenen işlem sayısı', field: 'blockedProcesses', capKey: CAP.blockedProcesses, tone: 'warning' },
+  { key: 'deadlock', title: 'Kilitlenme (olay/sn)', field: 'deadlocksPerSec', tone: 'danger' },
 ]
 
 const cards = computed(() => allCards
@@ -116,7 +116,7 @@ const KIND_COLOR = {
   plan: CHART_COLORS.cyan,
   blocking: CHART_COLORS.primary,
 } as const
-const KIND_LABEL = { deadlock: '死锁', slowsql: '慢SQL', plan: '计划变更', blocking: '阻塞' } as const
+const KIND_LABEL = { deadlock: 'Kilitlenme', slowsql: 'Yavaş sorgu', plan: 'Plan değişikliği', blocking: 'Engelleme' } as const
 
 const events = ref<TimelineEntry[]>([])
 const eventCounts = ref<Record<TimelineEntry['kind'], number>>({ deadlock: 0, slowsql: 0, plan: 0, blocking: 0 })
@@ -137,7 +137,7 @@ async function loadEvents() {
         eventCounts.value.deadlock = r.total
         return r.items.map(i => ({
           time: i.eventTimeUtc, kind: 'deadlock' as const, route: '/lock/deadlocks',
-          text: `牺牲进程 ${i.victimSpids} ｜ ${i.objects}`,
+          text: `Kurban işlem ${i.victimSpids}  |  ${i.objects}`,
         }))
       }))
   if (cap(CAP.slowSqlEvents) !== 'none')
@@ -146,7 +146,7 @@ async function loadEvents() {
         eventCounts.value.slowsql = r.total
         return r.items.map(i => ({
           time: i.eventTimeUtc, kind: 'slowsql' as const, route: '/slowlog',
-          text: `耗时 ${fmtMsUnit(i.durationMs)} ｜ ${(i.sqlPreview || '(空)').slice(0, 60)}`,
+          text: `Süre ${fmtMsUnit(i.durationMs)}  |  ${(i.sqlPreview || '(boş)').slice(0, 60)}`,
         }))
       }))
   if (cap(CAP.queryPlanSnapshot) !== 'none')
@@ -156,7 +156,7 @@ async function loadEvents() {
         eventCounts.value.plan = win.length
         return win.map(e => ({
           time: e.changedAtUtc, kind: 'plan' as const, route: '/performance/topsql',
-          text: `${fmtMsUnit(e.oldAvgElapsedMs)} → ${fmtMsUnit(e.newAvgElapsedMs)} ｜ 指纹 ${e.fingerprint.slice(0, 8)}…`,
+          text: `${fmtMsUnit(e.oldAvgElapsedMs)} → ${fmtMsUnit(e.newAvgElapsedMs)}  |  Parmak izi ${e.fingerprint.slice(0, 8)}…`,
         }))
       }))
   // 阻塞事件引擎无关（三引擎都有会话/阻塞采集）
@@ -165,7 +165,7 @@ async function loadEvents() {
       eventCounts.value.blocking = r.total
       return r.items.map(i => ({
         time: i.startTimeUtc, kind: 'blocking' as const, route: '/lock/blocking',
-        text: `阻塞 ${i.blockedCount} 会话 ｜ 最长等待 ${i.maxWaitSeconds}s${i.headInfo ? ` ｜ ${i.headInfo}` : ''}`,
+        text: `Engelleme ${i.blockedCount} oturum  |  En uzun bekleme ${i.maxWaitSeconds}s${i.headInfo ? `  |  ${i.headInfo}` : ''}`,
       }))
     }))
   const results = await Promise.allSettled(jobs)
@@ -223,14 +223,14 @@ onMounted(init)
             <span class="inst-name">{{ current.name }}</span>
             <a-tag :color="engineBadgeColor(current.engine)">{{ engineLabel(current.engine) }}</a-tag>
             <a-tag :color="statusMeta.color">{{ statusMeta.label }}</a-tag>
-            <span class="text-tertiary">{{ versionLabel(current.majorVersion, current.engine) }} ｜ {{ current.host }}:{{ current.port }}</span>
+            <span class="text-tertiary">{{ versionLabel(current.majorVersion, current.engine) }}  |  {{ current.host }}:{{ current.port }}</span>
           </div>
         </div>
         <div class="inst-meta text-tertiary" v-if="current.machineName || current.cpuCores || current.lastHeartbeat || blockingStats">
-          <span v-if="current.machineName">主机 {{ current.machineName }}</span>
-          <span v-if="current.cpuCores">{{ current.cpuCores }} 核</span>
-          <span v-if="current.lastHeartbeat">心跳 {{ fmtTimeMinute(current.lastHeartbeat) }}</span>
-          <span v-if="blockingStats">近一天阻塞 {{ blockingStats.dayCount }} 次</span>
+          <span v-if="current.machineName">Sunucu {{ current.machineName }}</span>
+          <span v-if="current.cpuCores">{{ current.cpuCores }} çekirdek</span>
+          <span v-if="current.lastHeartbeat">Erişim kontrolü {{ fmtTimeMinute(current.lastHeartbeat) }}</span>
+          <span v-if="blockingStats">Son 24 saatteki engellemeler {{ blockingStats.dayCount }} kez</span>
         </div>
         <a-alert
           v-if="current.lastError"
@@ -242,10 +242,10 @@ onMounted(init)
       </template>
       <a-empty
         v-else-if="!loading"
-        description="暂无实例：请先在实例管理中接入"
+        description="Kayıtlı örnek yok. Örnek Yönetimi ekranından bir örnek ekleyin."
         style="padding: 48px 0"
       >
-        <a-button type="primary" @click="go('/instance')">前往实例管理</a-button>
+        <a-button type="primary" @click="go('/instance')">Örnek yönetimine git</a-button>
       </a-empty>
     </a-card>
 
@@ -253,17 +253,17 @@ onMounted(init)
       <!-- 关键指标：数值 + 峰值均值 + 迷你趋势线 -->
       <a-card>
         <div class="sec-head">
-          <span class="sec-title">关键指标</span>
-          <span class="text-tertiary" v-if="lastDataTime">近 1 小时 ｜ 数据截至 {{ fmtTime(lastDataTime) }}</span>
-          <a-button size="small" class="sec-refresh" :loading="loading" @click="load">刷新</a-button>
+          <span class="sec-title">Temel metrikler</span>
+          <span class="text-tertiary" v-if="lastDataTime">Son 1 saat  |  Son ölçüm {{ fmtTime(lastDataTime) }}</span>
+          <a-button size="small" class="sec-refresh" :loading="loading" @click="load">Yenile</a-button>
         </div>
         <div class="card-grid">
           <div v-for="c in cards" :key="c.key" class="m-card">
             <div class="m-title">{{ c.title }}</div>
             <div class="m-value">{{ c.value != null ? fmtNum(c.value, 1) : '—' }}</div>
             <div class="m-sub text-tertiary">
-              <template v-if="c.peak != null">峰值 {{ fmtNum(c.peak, 1) }} ｜ 均值 {{ fmtNum(c.avg!, 1) }}</template>
-              <template v-else>{{ loading ? '加载中…' : '暂无采样' }}</template>
+              <template v-if="c.peak != null">En yüksek {{ fmtNum(c.peak, 1) }}  |  Ortalama {{ fmtNum(c.avg!, 1) }}</template>
+              <template v-else>{{ loading ? 'Yükleniyor…' : 'Henüz ölçüm yok' }}</template>
             </div>
             <div :ref="bindSpark(c.key)" class="m-spark"></div>
           </div>
@@ -272,12 +272,12 @@ onMounted(init)
 
       <!-- 异常时间线 + Top SQL 迷你榜 -->
       <div class="two-col">
-        <a-card title="近 24 小时异常事件">
+        <a-card title="Son 24 saatteki olağan dışı olaylar">
           <div class="event-summary text-tertiary" v-if="events.length">
-            <span>死锁 {{ eventCounts.deadlock }}</span>
-            <span>慢SQL {{ eventCounts.slowsql }}</span>
-            <span>计划变更 {{ eventCounts.plan }}</span>
-            <span>阻塞 {{ eventCounts.blocking }}</span>
+            <span>Kilitlenme {{ eventCounts.deadlock }}</span>
+            <span>Yavaş sorgu {{ eventCounts.slowsql }}</span>
+            <span>Plan değişikliği {{ eventCounts.plan }}</span>
+            <span>Engelleme {{ eventCounts.blocking }}</span>
           </div>
           <a-timeline v-if="events.length" style="margin-top: 12px">
             <a-timeline-item v-for="(e, i) in events" :key="i" :color="KIND_COLOR[e.kind]">
@@ -288,24 +288,24 @@ onMounted(init)
               </div>
             </a-timeline-item>
           </a-timeline>
-          <a-empty v-else description="近 24 小时无异常事件" :image-style="{ height: '48px' }" style="padding: 24px 0" />
+          <a-empty v-else description="Son 24 saatte olağan dışı olay yok" :image-style="{ height: '48px' }" style="padding: 24px 0" />
         </a-card>
 
-        <a-card title="Top SQL（按总耗时 Top 5）">
-          <a @click="go('/performance/topsql')" style="position: absolute; right: 24px; top: 16px">查看全部</a>
+        <a-card title="En çok süre harcayan 5 sorgu">
+          <a @click="go('/performance/topsql')" style="position: absolute; right: 24px; top: 16px">Tümünü göster</a>
           <div v-if="topSql?.length" class="sql-list">
             <div v-for="(r, i) in topSql" :key="r.fingerprint" class="sql-row" @click="go('/performance/topsql')">
               <span class="rank" :class="{ top: i < 3 }">{{ i + 1 }}</span>
               <div class="sql-main">
-                <div class="sql-text" :title="r.sqlText || `指纹 ${r.fingerprint}`">{{ (r.sqlText || `（指纹 ${r.fingerprint.slice(0, 8)}…）`).slice(0, 120) }}</div>
+                <div class="sql-text" :title="r.sqlText || `Parmak izi ${r.fingerprint}`">{{ (r.sqlText || `(Parmak izi ${r.fingerprint.slice(0, 8)}…)`).slice(0, 120) }}</div>
                 <div class="numcell sql-elapsed">
                   <div class="numbar" :style="{ width: `${Math.max(4, Math.round(r.totalElapsedMs / maxElapsed * 100))}%` }"></div>
-                  <span>执行 {{ fmtNum(r.executionCount) }} 次 ｜ 总耗时 {{ fmtMsUnit(r.totalElapsedMs) }}</span>
+                  <span>Çalıştırma {{ fmtNum(r.executionCount) }} kez  |  Toplam süre {{ fmtMsUnit(r.totalElapsedMs) }}</span>
                 </div>
               </div>
             </div>
           </div>
-          <a-empty v-else description="暂无差值数据（采集运行数分钟后生成）" :image-style="{ height: '48px' }" style="padding: 24px 0" />
+          <a-empty v-else description="Henüz değişim verisi yok. Veri toplama birkaç dakika sürer." :image-style="{ height: '48px' }" style="padding: 24px 0" />
         </a-card>
       </div>
     </template>

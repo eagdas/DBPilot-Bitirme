@@ -24,7 +24,7 @@ import SqlDetailModal from '../../components/SqlDetailModal.vue'
 import SqlText from '../../components/SqlText.vue'
 import { useInstanceDatabases } from '../../composables/useInstanceDatabases'
 import { fitColumnWidth, TIME_COL_W } from '../../utils/fitColumnWidth'
-import { fmtMsUnit, fmtNum, fmtPct, fmtTime } from '../../utils/format'
+import { fmtFixed, fmtMsUnit, fmtNum, fmtPct, fmtPercent, fmtTime } from '../../utils/format'
 import { CAP, useEngineCaps } from '../../api/engine'
 
 // 实例来自顶栏全局上下文：首载/切换 → 重拉库列表 + 重查总榜（计划变更榜随实例清空重查）
@@ -96,7 +96,7 @@ function ratioColor(r?: number | null) {
   return r > 1 ? 'red' : r < 1 ? 'green' : 'default'
 }
 function ratioText(r?: number | null) {
-  return r == null ? '-' : `${r.toFixed(2)}x`
+  return r == null ? '-' : `${fmtFixed(r)}x`
 }
 /** old_exec_count < 10 → "样本少"灰标（均值倍数参考性弱） */
 function lowSample(c: PlanChangeBoardItem) {
@@ -159,9 +159,9 @@ const isTextPlan = computed(() => !!planXml.value && !planXml.value.trimStart().
 async function copyFingerprint(fp: string) {
   try {
     await navigator.clipboard.writeText(fp)
-    message.success('指纹已复制')
+    message.success('Parmak izi kopyalandı.')
   } catch {
-    message.error('复制失败，请手动选择复制')
+    message.error('Kopyalama başarısız. Metni seçip elle kopyalayın.')
   }
 }
 
@@ -176,14 +176,14 @@ const detailChangeRow = computed(() =>
 
 function showDetail(row: TopSqlHistoryItem) {
   detailRow.value = row
-  detailSql.value = row.sqlText || '（模板未采集：该指纹首条差值早于模板落库，可稍后重试或按指纹排查）'
+  detailSql.value = row.sqlText || '(Şablon henüz toplanmadı. İlk ölçüm şablondan önce kaydedilmiş olabilir. Daha sonra yeniden deneyin veya parmak iziyle arayın.)'
   detailOpen.value = true
 }
 
 /** 计划变更榜 SQL 点击：弹全文详情（计划入口走行尾"查看计划"） */
 function showChangeDetail(c: PlanChangeBoardItem) {
   detailRow.value = c
-  detailSql.value = c.sqlText || `（模板未采集：指纹 ${c.fingerprint.slice(0, 16)}…）`
+  detailSql.value = c.sqlText || `(Şablon toplanmadı. Parmak izi ${c.fingerprint.slice(0, 16)}…)`
   detailOpen.value = true
 }
 
@@ -205,13 +205,13 @@ async function exclude(row: TopSqlHistoryItem) {
   // sqlText 可能未采集（模板早于首条差值落库）：不设防的 .slice 会同步抛错，
   // ActionButton 对 reject 静默处理 → 表现为"点排除没反应"（无请求无提示）
   await addTopSqlExclusion(row.fingerprint, (row.sqlText ?? '').slice(0, 100))
-  message.success('已排除，全局生效')
+  message.success('Tüm örneklerde hariç tutuldu.')
   await Promise.all([fetch(), loadExclusions()])
 }
 
 async function restore(id: number) {
   await removeTopSqlExclusion(id)
-  message.success('已恢复显示')
+  message.success('Yeniden gösteriliyor.')
   await Promise.all([fetch(), loadExclusions()])
 }
 
@@ -231,51 +231,51 @@ onMounted(async () => {
     <a-card>
       <!-- 工具栏（实例在顶栏全局选择，页内不再重复） -->
       <div class="toolbar" style="margin-bottom: 16px">
-        <span>数据库：</span>
+        <span>Veritabanı</span>
         <a-select
           v-model:value="dbName"
           style="width: 200px"
-          placeholder="选择数据库"
+          placeholder="Veritabanı seçin"
           :loading="dbLoading"
           :options="dbOptions"
           @change="fetch"
         />
-        <a-tooltip title="全部库视图下额外排除 master/model/msdb/tempdb 的 SQL（选具体库时无效）">
+        <a-tooltip title="Tüm veritabanları görünümünde master, model, msdb ve tempdb sorgularını hariç tutar.">
           <a-switch
             v-model:checked="excludeSystemDb"
-            checked-children="排除系统库"
-            un-checked-children="含系统库"
+            checked-children="Sistem veritabanlarını hariç tut"
+            un-checked-children="Sistem veritabanları dahil"
             :disabled="!!dbName"
             @change="fetch"
           />
         </a-tooltip>
-        <span>排序：</span>
+        <span>Sıralama</span>
         <a-select
           v-model:value="metric"
           style="width: 130px"
           :options="[
-            { value: 'total', label: '按总耗时' },
-            { value: 'avg', label: '按平均耗时' },
-            { value: 'count', label: '按执行次数' },
-            { value: 'cpu', label: '按 CPU' },
-            { value: 'reads', label: '按逻辑读' },
+            { value: 'total', label: 'Toplam süre' },
+            { value: 'avg', label: 'Ortalama süre' },
+            { value: 'count', label: 'Çalıştırma sayısı' },
+            { value: 'cpu', label: 'CPU kullanımı' },
+            { value: 'reads', label: 'Mantıksal okuma' },
           ]"
           @change="fetch"
         />
-        <span>TopN：</span>
+        <span>Sonuç sayısı </span>
         <a-select v-model:value="topN" style="width: 80px" :options="[10, 20, 50].map(n => ({ value: n, label: n }))" @change="fetch" />
-        <a-button type="primary" :loading="loading" @click="fetch">刷新</a-button>
-        <a @click="exclusionOpen = true">已排除 {{ exclusions.length }}</a>
+        <a-button type="primary" :loading="loading" @click="fetch">Yenile</a-button>
+        <a @click="exclusionOpen = true">Hariç tutulanlar {{ exclusions.length }}</a>
       </div>
 
       <a-tabs v-model:active-key="activeTab" @change="onTabChange">
-        <a-tab-pane key="rank" tab="SQL 总榜">
+        <a-tab-pane key="rank" tab="Genel sorgu sıralaması">
       <a-alert
         v-if="result && result.items.length === 0"
         type="info"
         show-icon
         style="margin-bottom: 16px"
-        message="暂无差值数据：采集每分钟运行，且实例重启/平台重启后的首个周期只建基线不落库；数据保留期由 Housekeeping TopSqlDeltaDays 控制"
+        message="Henüz değişim verisi yok. Toplama dakikada bir çalışır. Yeniden başlatmadan sonraki ilk tur referans oluşturur. Saklama süresi TopSqlDeltaDays ayarıyla belirlenir."
       />
 
       <!-- 列宽约定：带占比尾巴的四列（执行次数/总耗时/总CPU/逻辑读）按「主值 ~12 字符 + "| 45.67%" 尾巴」
@@ -284,88 +284,88 @@ onMounted(async () => {
         :data-source="result?.items ?? []"
         :row-key="(r: any) => `${r.dbName ?? ''}.${r.fingerprint}`"
         :pagination="false"
-        :scroll="{ x: 1638 + dbColW + TIME_COL_W * 2 }"
+        :scroll="{ x: 1673 + dbColW + TIME_COL_W * 2 }"
         size="small"
       >
-        <a-table-column title="序号" :width="48" align="center" fixed="left">
+        <a-table-column title="Sıra" :width="48" align="center" fixed="left">
           <template #default="{ index }">{{ index + 1 }}</template>
         </a-table-column>
-        <a-table-column title="SQL 语句" :width="380" fixed="left">
+        <a-table-column title="SQL ifadesi" :width="380" fixed="left">
           <template #default="{ record }">
-            <a style="word-break: break-all" :title="record.sqlText || `指纹 ${record.fingerprint}`" @click="showDetail(record)">{{ (record.sqlText || `（指纹 ${record.fingerprint.slice(0, 16)}…）`).slice(0, 120) }}</a>
+            <a style="word-break: break-all" :title="record.sqlText || `Parmak izi ${record.fingerprint}`" @click="showDetail(record)">{{ (record.sqlText || `(Parmak izi ${record.fingerprint.slice(0, 16)}…)`).slice(0, 120) }}</a>
           </template>
         </a-table-column>
-        <a-table-column title="库" :width="dbColW" ellipsis>
+        <a-table-column title="Veritabanı" :width="dbColW" ellipsis>
           <template #default="{ record }">{{ record.dbName ?? '-' }}</template>
         </a-table-column>
-        <a-table-column title="执行次数" data-index="executionCount" :width="150" :sorter="(a: any, b: any) => a.executionCount - b.executionCount">
+        <a-table-column title="Çalıştırma sayısı" data-index="executionCount" :width="150" :sorter="(a: any, b: any) => a.executionCount - b.executionCount">
           <template #default="{ record }">
-            <div :title="`${fmtNum(record.executionCount)}（占全部行合计 ${record.executionCountPercent?.toFixed(2) ?? 0}%）`">
+            <div :title="`${fmtNum(record.executionCount)} (Toplamdaki pay ${fmtPercent(record.executionCountPercent ?? 0, 2)})`">
               {{ fmtNum(record.executionCount) }}
               <span class="text-tertiary">{{ fmtPct(record.executionCountPercent) }}</span>
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="总耗时" data-index="totalElapsedMs" :width="150" :sorter="(a: any, b: any) => a.totalElapsedMs - b.totalElapsedMs">
+        <a-table-column title="Toplam süre" data-index="totalElapsedMs" :width="150" :sorter="(a: any, b: any) => a.totalElapsedMs - b.totalElapsedMs">
           <template #default="{ record }">
-            <div :title="`总耗时 ${fmtMsUnit(record.totalElapsedMs)}（占全部行合计 ${record.totalElapsedPercent?.toFixed(2) ?? 0}%）`">
+            <div :title="`Toplam süre ${fmtMsUnit(record.totalElapsedMs)} (Toplamdaki pay ${fmtPercent(record.totalElapsedPercent ?? 0, 2)})`">
               <span :style="metric === 'total' ? 'font-weight: 600' : ''">{{ fmtMsUnit(record.totalElapsedMs) }}</span>
               <span class="text-tertiary">{{ fmtPct(record.totalElapsedPercent) }}</span>
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="平均耗时" data-index="avgElapsedMs" :width="95" :sorter="(a: any, b: any) => a.avgElapsedMs - b.avgElapsedMs">
+        <a-table-column title="Ortalama süre" data-index="avgElapsedMs" :width="95" :sorter="(a: any, b: any) => a.avgElapsedMs - b.avgElapsedMs">
           <template #default="{ text }">
             <span :style="metric === 'avg' ? 'font-weight: 600' : ''">{{ fmtMsUnit(text) }}</span>
           </template>
         </a-table-column>
-        <a-table-column title="最大耗时" data-index="maxElapsedMs" :width="95" :sorter="(a: any, b: any) => a.maxElapsedMs - b.maxElapsedMs">
+        <a-table-column title="En uzun süre" data-index="maxElapsedMs" :width="95" :sorter="(a: any, b: any) => a.maxElapsedMs - b.maxElapsedMs">
           <template #default="{ text }">{{ fmtMsUnit(text) }}</template>
         </a-table-column>
-        <a-table-column title="总 CPU" data-index="totalCpuMs" :width="150" :sorter="(a: any, b: any) => a.totalCpuMs - b.totalCpuMs">
+        <a-table-column title="Toplam CPU" data-index="totalCpuMs" :width="150" :sorter="(a: any, b: any) => a.totalCpuMs - b.totalCpuMs">
           <template #default="{ record }">
-            <div :title="`总 CPU ${fmtMsUnit(record.totalCpuMs)}（占全部行合计 ${record.totalCpuPercent?.toFixed(2) ?? 0}%）`">
+            <div :title="`Toplam CPU ${fmtMsUnit(record.totalCpuMs)} (Toplamdaki pay ${fmtPercent(record.totalCpuPercent ?? 0, 2)})`">
               {{ fmtMsUnit(record.totalCpuMs) }}
               <span class="text-tertiary">{{ fmtPct(record.totalCpuPercent) }}</span>
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="平均 CPU" data-index="avgCpuMs" :width="95" :sorter="(a: any, b: any) => a.avgCpuMs - b.avgCpuMs">
+        <a-table-column title="Ortalama CPU" data-index="avgCpuMs" :width="95" :sorter="(a: any, b: any) => a.avgCpuMs - b.avgCpuMs">
           <template #default="{ text }">{{ fmtMsUnit(text) }}</template>
         </a-table-column>
-        <a-table-column title="逻辑读" data-index="totalLogicalReads" :width="150" :sorter="(a: any, b: any) => a.totalLogicalReads - b.totalLogicalReads">
+        <a-table-column title="Mantıksal okuma" data-index="totalLogicalReads" :width="150" :sorter="(a: any, b: any) => a.totalLogicalReads - b.totalLogicalReads">
           <template #default="{ record }">
-            <div :title="`逻辑读 ${fmtNum(record.totalLogicalReads)}（占全部行合计 ${record.logicalReadsPercent?.toFixed(2) ?? 0}%）`">
+            <div :title="`Mantıksal okuma ${fmtNum(record.totalLogicalReads)} (Toplamdaki pay ${fmtPercent(record.logicalReadsPercent ?? 0, 2)})`">
               {{ fmtNum(record.totalLogicalReads) }}
               <span class="text-tertiary">{{ fmtPct(record.logicalReadsPercent) }}</span>
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="物理读" data-index="totalPhysicalReads" :width="90" :sorter="(a: any, b: any) => a.totalPhysicalReads - b.totalPhysicalReads">
+        <a-table-column title="Fiziksel okuma" data-index="totalPhysicalReads" :width="90" :sorter="(a: any, b: any) => a.totalPhysicalReads - b.totalPhysicalReads">
           <template #default="{ text }">{{ fmtNum(text) }}</template>
         </a-table-column>
-        <a-table-column title="总写入" data-index="totalWrites" :width="90" :sorter="(a: any, b: any) => a.totalWrites - b.totalWrites">
+        <a-table-column title="Toplam yazma" data-index="totalWrites" :width="90" :sorter="(a: any, b: any) => a.totalWrites - b.totalWrites">
           <template #default="{ text }">{{ fmtNum(text) }}</template>
         </a-table-column>
-        <a-table-column title="首次出现" :width="TIME_COL_W">
+        <a-table-column title="İlk görülme" :width="TIME_COL_W">
           <template #default="{ record }">{{ fmtTime(record.firstSeenUtc) }}</template>
         </a-table-column>
-        <a-table-column title="最近执行" :width="TIME_COL_W">
+        <a-table-column title="Son çalıştırma" :width="TIME_COL_W">
           <template #default="{ record }">{{ fmtTime(record.lastSeenUtc) }}</template>
         </a-table-column>
-        <a-table-column title="操作" :width="145" fixed="right">
+        <a-table-column title="İşlemler" :width="180" fixed="right">
           <template #default="{ record }">
             <a-space>
               <a-tooltip :title="record.fingerprint">
-                <a @click="copyFingerprint(record.fingerprint)">指纹</a>
+                <a @click="copyFingerprint(record.fingerprint)">Parmak izi</a>
               </a-tooltip>
-              <a v-if="!noPlan" @click="showPlan(record.fingerprint)">计划</a>
+              <a v-if="!noPlan" @click="showPlan(record.fingerprint)">Plan</a>
               <a-popconfirm
-                title="排除该 SQL？（跨实例全局生效）"
-                ok-text="排除"
+                title="Bu sorgu tüm örneklerde hariç tutulsun mu?"
+                ok-text="Hariç tut"
                 @confirm="exclude(record)"
               >
-                <a class="danger-link">排除</a>
+                <a class="danger-link">Hariç tut</a>
               </a-popconfirm>
             </a-space>
           </template>
@@ -373,13 +373,13 @@ onMounted(async () => {
       </a-table>
         </a-tab-pane>
 
-        <a-tab-pane v-if="!noPlan" key="changes" tab="计划变更">
+        <a-tab-pane v-if="!noPlan" key="changes" tab="Plan değişikliği">
           <a-alert
             v-if="!changesLoading && changes.length === 0"
             type="info"
             show-icon
             style="margin-bottom: 16px"
-            message="暂无计划变更事件：采集每 5 分钟运行；部署首拍全部为种子（不产事件），之后同指纹出现新计划（plan_hash 变化）才会记录"
+            message="Plan değişikliği yok. Toplama 5 dakikada bir çalışır. İlk tur referans oluşturur. Aynı parmak izi için plan özeti (plan_hash) değiştiğinde olay kaydedilir."
           />
           <a-table
             :data-source="changes"
@@ -389,42 +389,42 @@ onMounted(async () => {
             :scroll="{ x: 1240 + changeDbColW + TIME_COL_W }"
             size="small"
           >
-            <a-table-column title="变更时间" :width="TIME_COL_W" fixed="left">
+            <a-table-column title="Değişiklik zamanı" :width="TIME_COL_W" fixed="left">
               <template #default="{ record }">{{ fmtTime(record.changedAtUtc) }}</template>
             </a-table-column>
-            <a-table-column title="SQL 语句" :width="360">
+            <a-table-column title="SQL ifadesi" :width="360">
               <template #default="{ record }">
-                <a :title="record.sqlText || `指纹 ${record.fingerprint}`" @click="showChangeDetail(record)">{{ (record.sqlText || `（指纹 ${record.fingerprint.slice(0, 16)}…）`).slice(0, 100) }}</a>
+                <a :title="record.sqlText || `Parmak izi ${record.fingerprint}`" @click="showChangeDetail(record)">{{ (record.sqlText || `(Parmak izi ${record.fingerprint.slice(0, 16)}…)`).slice(0, 100) }}</a>
               </template>
             </a-table-column>
-            <a-table-column title="库" :width="changeDbColW" ellipsis>
+            <a-table-column title="Veritabanı" :width="changeDbColW" ellipsis>
               <template #default="{ record }">{{ record.dbName ?? '-' }}</template>
             </a-table-column>
-            <a-table-column title="平均耗时（旧 → 新）" :width="180">
+            <a-table-column title="Ortalama süre (önce → sonra)" :width="180">
               <template #default="{ record }">{{ fmtMsUnit(record.oldAvgElapsedMs) }} → {{ fmtMsUnit(record.newAvgElapsedMs) }}</template>
             </a-table-column>
-            <a-table-column title="倍数" :width="130">
+            <a-table-column title="Kat" :width="130">
               <template #default="{ record }">
                 <a-space :size="4">
                   <a-tag :color="ratioColor(record.elapsedRatio)">{{ ratioText(record.elapsedRatio) }}</a-tag>
-                  <a-tag v-if="lowSample(record)" color="default">样本少</a-tag>
+                  <a-tag v-if="lowSample(record)" color="default">Az örnek</a-tag>
                 </a-space>
               </template>
             </a-table-column>
-            <a-table-column title="平均 CPU（旧 → 新）" :width="150">
+            <a-table-column title="Ortalama CPU (önce → sonra)" :width="150">
               <template #default="{ record }">{{ fmtMsUnit(record.oldAvgWorkerMs) }} → {{ fmtMsUnit(record.newAvgWorkerMs) }}</template>
             </a-table-column>
-            <a-table-column title="平均逻辑读（旧 → 新）" :width="160">
+            <a-table-column title="Ortalama mantıksal okuma (önce → sonra)" :width="160">
               <template #default="{ record }">{{ record.oldAvgReads == null ? '-' : fmtNum(record.oldAvgReads) }} → {{ record.newAvgReads == null ? '-' : fmtNum(record.newAvgReads) }}</template>
             </a-table-column>
-            <a-table-column title="计划哈希（旧 → 新）" :width="170">
+            <a-table-column title="Plan özeti (önce → sonra)" :width="170">
               <template #default="{ record }">
                 <span :title="`${record.oldPlanHash ?? ''} → ${record.newPlanHash}`" style="font-family: consolas, monospace; font-size: 12px">{{ (record.oldPlanHash ?? '').slice(0, 8) }} → {{ record.newPlanHash.slice(0, 8) }}</span>
               </template>
             </a-table-column>
-            <a-table-column title="操作" :width="90" fixed="right">
+            <a-table-column title="İşlemler" :width="90" fixed="right">
               <template #default="{ record }">
-                <a @click="showPlan(record.fingerprint)">查看计划</a>
+                <a @click="showPlan(record.fingerprint)">Planı göster</a>
               </template>
             </a-table-column>
           </a-table>
@@ -434,21 +434,21 @@ onMounted(async () => {
       <!-- SQL 详情弹窗 -->
       <SqlDetailModal
         v-model:open="detailOpen"
-        :title="detailRow ? `指纹 ${detailRow.fingerprint.slice(0, 16)}…` : ''"
+        :title="detailRow ? `Parmak izi ${detailRow.fingerprint.slice(0, 16)}…` : ''"
         :sql="detailSql"
       >
         <template #meta>
           <template v-if="detailChangeRow">
-            {{ detailChangeRow.dbName ?? '-' }} ｜ 变更 {{ fmtTime(detailChangeRow.changedAtUtc) }} ｜ 平均耗时 {{ fmtMsUnit(detailChangeRow.oldAvgElapsedMs) }} → {{ fmtMsUnit(detailChangeRow.newAvgElapsedMs) }} ｜ 执行次数 {{ detailChangeRow.oldExecCount ?? '-' }} → {{ detailChangeRow.newExecCount ?? '-' }}
+            {{ detailChangeRow.dbName ?? '-' }}  |  Değişiklik {{ fmtTime(detailChangeRow.changedAtUtc) }}  |  Ortalama süre {{ fmtMsUnit(detailChangeRow.oldAvgElapsedMs) }} → {{ fmtMsUnit(detailChangeRow.newAvgElapsedMs) }}  |  Çalıştırma sayısı {{ detailChangeRow.oldExecCount ?? '-' }} → {{ detailChangeRow.newExecCount ?? '-' }}
           </template>
           <template v-else-if="detailRankRow">
-            {{ detailRankRow.dbName ?? '-' }} ｜ 执行 {{ fmtNum(detailRankRow.executionCount) }} 次 ｜ 总耗时 {{ fmtMsUnit(detailRankRow.totalElapsedMs) }} ｜ 平均 {{ fmtMsUnit(detailRankRow.avgElapsedMs) }} ｜ 最大 {{ fmtMsUnit(detailRankRow.maxElapsedMs) }} ｜ 逻辑读 {{ fmtNum(detailRankRow.totalLogicalReads) }}
+            {{ detailRankRow.dbName ?? '-' }}  |  Çalıştırma {{ fmtNum(detailRankRow.executionCount) }} kez  |  Toplam süre {{ fmtMsUnit(detailRankRow.totalElapsedMs) }}  |  Ortalama {{ fmtMsUnit(detailRankRow.avgElapsedMs) }}  |  En yüksek {{ fmtMsUnit(detailRankRow.maxElapsedMs) }}  |  Mantıksal okuma {{ fmtNum(detailRankRow.totalLogicalReads) }}
           </template>
         </template>
       </SqlDetailModal>
 
       <!-- 指纹黑名单管理弹窗 -->
-      <a-modal v-model:open="exclusionOpen" title="已排除的 SQL（指纹黑名单，全局生效）" :width="720" :footer="null">
+      <a-modal v-model:open="exclusionOpen" title="Hariç tutulan sorgular (tüm örnekler)" :width="720" :footer="null">
         <a-table
           :data-source="exclusions"
           :row-key="(r: any) => r.id"
@@ -457,19 +457,19 @@ onMounted(async () => {
           :scroll="{ x: 640 }"
           size="small"
         >
-          <a-table-column title="指纹" :width="150">
-            <template #default="{ record }"><EllipsisText :text="record.fingerprint" viewer-title="指纹" mono /></template>
+          <a-table-column title="Parmak izi" :width="150">
+            <template #default="{ record }"><EllipsisText :text="record.fingerprint" viewer-title="Parmak izi" mono /></template>
           </a-table-column>
-          <a-table-column title="SQL 片段">
-            <template #default="{ record }"><EllipsisText :text="record.sqlHead" viewer-title="SQL 片段" /></template>
+          <a-table-column title="SQL parçası">
+            <template #default="{ record }"><EllipsisText :text="record.sqlHead" viewer-title="SQL parçası" /></template>
           </a-table-column>
-          <a-table-column title="排除时间" :width="TIME_COL_W">
+          <a-table-column title="Hariç tutma zamanı" :width="TIME_COL_W">
             <template #default="{ record }">{{ fmtTime(record.createdAt) }}</template>
           </a-table-column>
-          <a-table-column title="操作" :width="80">
+          <a-table-column title="İşlemler" :width="80">
             <template #default="{ record }">
-              <a-popconfirm title="恢复显示该 SQL？" ok-text="恢复" @confirm="restore(record.id)">
-                <a>恢复</a>
+              <a-popconfirm title="Bu sorgu yeniden gösterilsin mi?" ok-text="Geri yükle" @confirm="restore(record.id)">
+                <a>Geri yükle</a>
               </a-popconfirm>
             </template>
           </a-table-column>
@@ -479,16 +479,16 @@ onMounted(async () => {
       <!-- 执行计划弹窗（版本与变更 / 计划树 / XML 原文） -->
       <a-modal
         v-model:open="planOpen"
-        :title="`执行计划 ｜ 指纹 ${planFp.slice(0, 16)}…`"
+        :title="`Yürütme planı  |  Parmak izi ${planFp.slice(0, 16)}…`"
         :width="1000"
         :footer="null"
       >
         <a-spin :spinning="planLoading || treeLoading">
           <a-tabs v-model:active-key="planDetailTab">
-            <a-tab-pane key="versions" tab="计划版本与变更">
+            <a-tab-pane key="versions" tab="Plan sürümleri ve değişiklikler">
               <template v-if="planResult">
                 <div v-if="planResult.changes.length === 0" class="text-tertiary" style="margin-bottom: 8px">
-                  暂无变更事件（首拍种子期或计划未变化）
+                  Plan değişikliği kaydı yok. İlk örnek referans olarak kullanılır.
                 </div>
                 <a-table
                   v-if="planResult.changes.length > 0"
@@ -498,29 +498,29 @@ onMounted(async () => {
                   size="small"
                   style="margin-bottom: 16px"
                 >
-                  <a-table-column title="变更时间" :width="TIME_COL_W">
+                  <a-table-column title="Değişiklik zamanı" :width="TIME_COL_W">
                     <template #default="{ record }">{{ fmtTime(record.changedAtUtc) }}</template>
                   </a-table-column>
-                  <a-table-column title="计划哈希（旧 → 新）" :width="150">
+                  <a-table-column title="Plan özeti (önce → sonra)" :width="150">
                     <template #default="{ record }">
                       <span :title="`${record.oldPlanHash ?? ''} → ${record.newPlanHash}`" style="font-family: consolas, monospace; font-size: 12px">{{ (record.oldPlanHash ?? '').slice(0, 8) }} → {{ record.newPlanHash.slice(0, 8) }}</span>
                     </template>
                   </a-table-column>
-                  <a-table-column title="平均耗时" :width="120">
+                  <a-table-column title="Ortalama süre" :width="120">
                     <template #default="{ record }">{{ fmtMsUnit(record.oldAvgElapsedMs) }} → {{ fmtMsUnit(record.newAvgElapsedMs) }}</template>
                   </a-table-column>
-                  <a-table-column title="平均 CPU" :width="120">
+                  <a-table-column title="Ortalama CPU" :width="120">
                     <template #default="{ record }">{{ fmtMsUnit(record.oldAvgWorkerMs) }} → {{ fmtMsUnit(record.newAvgWorkerMs) }}</template>
                   </a-table-column>
-                  <a-table-column title="平均逻辑读" :width="130">
+                  <a-table-column title="Ortalama mantıksal okuma" :width="130">
                     <template #default="{ record }">{{ record.oldAvgReads == null ? '-' : fmtNum(record.oldAvgReads) }} → {{ record.newAvgReads == null ? '-' : fmtNum(record.newAvgReads) }}</template>
                   </a-table-column>
-                  <a-table-column title="执行次数" :width="120">
+                  <a-table-column title="Çalıştırma sayısı" :width="120">
                     <template #default="{ record }">{{ record.oldExecCount ?? '-' }} → {{ record.newExecCount ?? '-' }}</template>
                   </a-table-column>
                 </a-table>
 
-                <div style="font-weight: 600; margin-bottom: 8px">计划版本（点击行查看计划树 / XML）</div>
+                <div style="font-weight: 600; margin-bottom: 8px">Plan sürümleri (ağaç veya XML için satıra tıklayın)</div>
                 <a-table
                   :data-source="planResult.items"
                   :row-key="(r: any) => r.planId"
@@ -529,46 +529,46 @@ onMounted(async () => {
                   :custom-row="(r: any) => ({ onClick: () => { planDetailTab = 'tree'; selectPlan(r.planId) } })"
                   :row-class-name="(r: any) => (r.planId === selectedPlanId ? 'ant-table-row-selected' : '')"
                 >
-                  <a-table-column title="编译时间" :width="TIME_COL_W">
+                  <a-table-column title="Derleme zamanı" :width="TIME_COL_W">
                     <template #default="{ record }">{{ fmtTime(record.compileTimeUtc) }}</template>
                   </a-table-column>
-                  <a-table-column title="计划哈希" :width="120">
+                  <a-table-column title="Plan özeti" :width="120">
                     <template #default="{ record }">
                       <span :title="record.queryPlanHash" style="font-family: consolas, monospace; font-size: 12px">{{ record.queryPlanHash.slice(0, 10) }}…</span>
                     </template>
                   </a-table-column>
-                  <a-table-column title="执行次数" data-index="executionCount" :width="90">
+                  <a-table-column title="Çalıştırma sayısı" data-index="executionCount" :width="90">
                     <template #default="{ text }">{{ fmtNum(text) }}</template>
                   </a-table-column>
-                  <a-table-column title="平均耗时" :width="90">
+                  <a-table-column title="Ortalama süre" :width="90">
                     <template #default="{ record }">{{ fmtMsUnit(record.avgElapsedMs) }}</template>
                   </a-table-column>
-                  <a-table-column title="平均 CPU" :width="90">
+                  <a-table-column title="Ortalama CPU" :width="90">
                     <template #default="{ record }">{{ fmtMsUnit(record.avgWorkerMs) }}</template>
                   </a-table-column>
-                  <a-table-column title="平均逻辑读" :width="100">
+                  <a-table-column title="Ortalama mantıksal okuma" :width="100">
                     <template #default="{ record }">{{ record.avgReads == null ? '-' : fmtNum(record.avgReads) }}</template>
                   </a-table-column>
-                  <a-table-column title="首见" :width="TIME_COL_W">
+                  <a-table-column title="İlk görülme" :width="TIME_COL_W">
                     <template #default="{ record }">{{ fmtTime(record.firstSeenUtc) }}</template>
                   </a-table-column>
-                  <a-table-column title="最近" :width="TIME_COL_W">
+                  <a-table-column title="Son görülme" :width="TIME_COL_W">
                     <template #default="{ record }">{{ fmtTime(record.lastSeenUtc) }}</template>
                   </a-table-column>
-                  <a-table-column title="计划" :width="70">
-                    <template #default="{ record }">{{ record.hasXml ? '留存' : '-' }}</template>
+                  <a-table-column title="Plan" :width="70">
+                    <template #default="{ record }">{{ record.hasXml ? 'Arşiv' : '-' }}</template>
                   </a-table-column>
                 </a-table>
               </template>
             </a-tab-pane>
 
-            <a-tab-pane key="tree" tab="计划树">
+            <a-tab-pane key="tree" tab="Plan ağacı">
               <!-- 空态分开报：计划未留存（无法解析）/ 树解析为空（可切 XML 原文）；文本计划直接展示 -->
               <a-alert
                 v-if="!treeLoading && !selectedHasXml"
                 type="info"
                 show-icon
-                message="计划未留存（缓存已驱逐或超 1MB），请在版本列表选择其他版本"
+                message="Plan arşivlenmedi. Önbellekten kaldırılmış veya 1 MB sınırını aşmış olabilir. Listeden başka bir sürüm seçin."
               />
               <div
                 v-else-if="isTextPlan"
@@ -578,17 +578,17 @@ onMounted(async () => {
                 v-else-if="!treeLoading && planTree.length === 0"
                 type="info"
                 show-icon
-                message="计划树解析为空（XML 已留存，可切到「XML 原文」查看）"
+                message="Plan ağacı oluşturulamadı. Kaydedilen XML’i Ham XML sekmesinde görebilirsiniz."
               />
               <div v-else style="max-height: 480px; overflow: auto; background: var(--bg-body); padding: 8px; border-radius: 6px">
                 <PlanTreeNode v-for="(t, i) in planTree" :key="i" :node="t" />
               </div>
             </a-tab-pane>
 
-            <a-tab-pane key="xml" tab="XML 原文">
-              <a-alert v-if="!selectedHasXml" type="info" show-icon message="计划未留存（缓存已驱逐或超 1MB）" />
+            <a-tab-pane key="xml" tab="Ham XML">
+              <a-alert v-if="!selectedHasXml" type="info" show-icon message="Plan arşivlenmedi. Önbellekten kaldırılmış veya 1 MB sınırını aşmış olabilir." />
               <SqlText v-else-if="planXml" :text="planXml" :max-height="480" />
-              <a-alert v-else type="info" show-icon message="请先在版本列表选择计划版本" />
+              <a-alert v-else type="info" show-icon message="Listeden bir plan sürümü seçin." />
             </a-tab-pane>
           </a-tabs>
         </a-spin>

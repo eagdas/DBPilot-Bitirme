@@ -82,9 +82,9 @@ public partial class PostgreSqlProvider : IDatabaseProvider
                 var preloadOk = (ext?.Preload ?? "").Contains("pg_stat_statements", StringComparison.OrdinalIgnoreCase);
                 if (!preloadOk)
                 {
-                    Add("shared_preload_libraries 含 pg_stat_statements",
-                        "Top SQL 榜与慢SQL模板榜不可用（扩展未预载，无法安装）",
-                        "RDS 控制台参数组 shared_preload_libraries 追加 pg_stat_statements 并重启实例；自建实例 postgresql.conf 同名参数后重启（启动期参数，ALTER SYSTEM 重启同样生效）");
+                    Add("shared_preload_libraries, pg_stat_statements içermeli",
+                        "pg_stat_statements önyüklenmediği için Top SQL ve yavaş sorgu şablonları kullanılamıyor.",
+                        "RDS parametre grubunda shared_preload_libraries değerine pg_stat_statements ekleyip örneği yeniden başlatın. Kendi sunucunuzda postgresql.conf içinde aynı değişikliği yapın.");
                 }
                 else if (ext is not null && ext.ExtVersion.IsNullOrEmpty())
                 {
@@ -92,8 +92,8 @@ public partial class PostgreSqlProvider : IDatabaseProvider
                     catch (Exception ex)
                     {
                         Add("CREATE EXTENSION pg_stat_statements",
-                            $"Top SQL 榜与慢SQL模板榜不可用（扩展未安装且当前账号无权代装）：{ex.GetDeepestException().Message.Sub(200)}",
-                            "由 DBA 在连接库执行 CREATE EXTENSION pg_stat_statements;（统计视图装一次全局可见，监控账号只读即可）");
+                            $"pg_stat_statements kurulu değil ve hesabın kurma izni yok. Top SQL ve yavaş sorgu şablonları kullanılamıyor: {ex.GetDeepestException().Message.Sub(200)}",
+                            "Yönetici, hedef veritabanında CREATE EXTENSION pg_stat_statements; komutunu çalıştırmalıdır. İzleme hesabı için okuma izni yeterlidir.");
                     }
                 }
 
@@ -105,9 +105,9 @@ public partial class PostgreSqlProvider : IDatabaseProvider
                 try { ctx.SqlQuery<int>("/* dbpilot */ SELECT 1 AS Value FROM pg_stat_activity LIMIT 1"); }
                 catch (Exception ex)
                 {
-                    Add("pg_stat_activity 可读",
-                        $"会话采样 / 实时阻塞不可用：{ex.GetDeepestException().Message.Sub(200)}",
-                        "RDS 加入 pg_rds_superuser 角色或 GRANT pg_monitor TO <账号>;（自建实例由 superuser 授予）");
+                    Add("pg_stat_activity okuma izni",
+                        $"Oturum örnekleme ve canlı engelleme kullanılamıyor: {ex.GetDeepestException().Message.Sub(200)}",
+                        "RDS’de pg_rds_superuser veya pg_monitor rolü gerekir. Kendi sunucunuzda yönetici GRANT pg_monitor TO <hesap>; komutunu uygulayabilir.");
                 }
 
                 // ④ 监控账号 CONNECT 权限面（索引使用率按库连接采集，缺 CONNECT 的库不出数据）
@@ -146,9 +146,9 @@ public partial class PostgreSqlProvider : IDatabaseProvider
         [
             new MissingPermission
             {
-                Permission = "pg_stat_statements.track = top（当前 none）",
-                Impact = "Top SQL 榜与慢SQL模板榜恒空（语句不进统计视图，静默无报错）",
-                FixScript = "RDS 控制台参数组修改 pg_stat_statements.track=top 并应用（只读参数，会话级 SET 被拒）；自建实例 ALTER SYSTEM SET pg_stat_statements.track = 'top'; 后 reload",
+                Permission = "pg_stat_statements.track = top (mevcut: none)",
+                Impact = "İfadeler istatistik görünümüne girmediği için Top SQL ve yavaş sorgu şablonları boş kalır.",
+                FixScript = "RDS parametre grubunda pg_stat_statements.track=top ayarlayın. Kendi sunucunuzda ALTER SYSTEM SET pg_stat_statements.track = 'top'; ardından yapılandırmayı yeniden yükleyin.",
             },
         ];
     }
@@ -161,8 +161,8 @@ public partial class PostgreSqlProvider : IDatabaseProvider
             new MissingPermission
             {
                 Permission = $"CONNECT ON DATABASE {string.Join(", ", noConnectDbs)}",
-                Impact = $"索引使用率快照不含这 {noConnectDbs.Count} 个库（按库连接采集，缺 CONNECT 无数据）",
-                FixScript = $"GRANT CONNECT ON DATABASE {string.Join(", ", noConnectDbs)} TO <账号>;（库级权限， 由 DBA 执行）",
+                Impact = $"CONNECT izni eksik olan {noConnectDbs.Count} veritabanı indeks kullanım anlık görüntüsüne alınamadı.",
+                FixScript = $"GRANT CONNECT ON DATABASE {string.Join(", ", noConnectDbs)} TO <hesap>; (veritabanı düzeyinde, yönetici uygular)",
             },
         ];
 
@@ -180,7 +180,7 @@ public partial class PostgreSqlProvider : IDatabaseProvider
                 """;
 
             var row = CreateContext(cfg).SqlQuery<ProbeRow>(sql).FirstOrDefault()
-                      ?? throw new InvalidOperationException("版本探测无返回行");
+                      ?? throw new InvalidOperationException("Sürüm sorgusu satır döndürmedi.");
 
             var utcNow = DateTime.SpecifyKind(row.UtcNow, DateTimeKind.Utc);
             return new InstanceMeta
@@ -609,37 +609,37 @@ public partial class PostgreSqlProvider : IDatabaseProvider
 
     // 永久不支持：PG 无优化器缺失索引建议对等数据源
     public Task<List<Core.Indexes.MissingIndexItem>> GetMissingIndexesAsync(InstanceConfig cfg, string dbName, CancellationToken ct = default)
-        => throw Unsupported("缺失索引建议");
+        => throw Unsupported("eksik indeks önerisi");
 
     // 永久不支持：PG 无页数/碎片率对等数据源（CLUSTER 表可近似，语义不等价不伪造）
     public Task<List<Core.Indexes.FragTableInfo>> GetFragmentTablesAsync(InstanceConfig cfg, string dbName, int minPages, CancellationToken ct = default)
-        => throw Unsupported("碎片扫描");
+        => throw Unsupported("parçalanma taraması");
 
     // 永久不支持：PG 无索引碎片率对等数据源
     public Task<List<Core.Indexes.IndexFragmentItem>> GetIndexFragmentationAsync(InstanceConfig cfg, string dbName, int objectId, int minPages, CancellationToken ct = default)
-        => throw Unsupported("碎片扫描");
+        => throw Unsupported("parçalanma taraması");
 
     // 永久不支持：PG 无历史死锁事件流对等数据源（仅 pg_stat_database.deadlocks 累计计数器，
     // 死锁页走趋势-only 降级形态——dbpilot_instance_metrics 聚合）
     public Task<Core.Deadlocks.DeadlockReadResult> ReadDeadlockEventsAsync(InstanceConfig cfg, Core.Deadlocks.DeadlockCursor? cursor, CancellationToken ct = default)
-        => throw Unsupported("死锁事件读取");
+        => throw Unsupported("kilitlenme olaylarını okuma");
 
     // 永久不支持：PG 无计划缓存/历史聚合对等数据源（EXPLAIN 仅即时估算，auto_explain 走日志文件不通用）
     public Task<List<Core.QueryPlan.QueryPlanRawRow>> GetQueryPlanStatsAsync(InstanceConfig cfg, TopSqlFilter? filter = null, CancellationToken ct = default)
-        => throw Unsupported("执行计划快照");
+        => throw Unsupported("yürütme planı anlık görüntüsü");
 
     // 永久不支持：PG 无 ShowPlan XML 对等物
     public Task<Dictionary<string, string>> GetQueryPlanXmlsAsync(InstanceConfig cfg, List<QueryPlanHandleRef> handles, CancellationToken ct = default)
-        => throw Unsupported("执行计划 XML 读取");
+        => throw Unsupported("yürütme planı XML okuma");
 
     // 永久不支持：PG 无 SQL 通道慢日志对等物（log_min_duration_statement 走日志文件，RDS 不通用）。
     // 慢SQL页降级为 Top SQL 累计模板榜（查询侧读 dbpilot_top_sql_delta）；采集整段被
     // SlowSqlCollectService 的 slowSqlEvents=none 能力门跳过，不会调到这里
     public Task EnsureSlowSqlCaptureAsync(InstanceConfig cfg, CancellationToken ct = default)
-        => throw Unsupported("慢SQL XE 文件会话");
+        => throw Unsupported("yavaş sorgu XE dosya oturumu");
 
     public Task<Core.SlowSql.SlowSqlReadResult> PollSlowSqlAsync(InstanceConfig cfg, Core.SlowSql.SlowSqlCursor? cursor, CancellationToken ct = default)
-        => throw Unsupported("慢SQL XE 文件会话");
+        => throw Unsupported("yavaş sorgu XE dosya oturumu");
 
     // ---- 基础设施 ----
 

@@ -45,19 +45,19 @@ public class MiscExtensionTests
     }
 
     [Theory]
-    [InlineData(-1, "连接被监控实例失败")]
-    [InlineData(2, "连接被监控实例失败")]
-    [InlineData(53, "连接被监控实例失败")]
-    [InlineData(10060, "连接被监控实例失败")]
-    [InlineData(11001, "连接被监控实例失败")]
-    [InlineData(-2, "查询超时，请稍后重试")]
-    [InlineData(229, "权限不足，请检查被监控账号权限")]
-    [InlineData(230, "权限不足，请检查被监控账号权限")]
-    [InlineData(262, "权限不足，请检查被监控账号权限")]
-    [InlineData(300, "权限不足，请检查被监控账号权限")]
-    [InlineData(1205, "查询发生死锁/锁冲突，请重试")]
-    [InlineData(500, "数据库查询失败")]
-    [InlineData(null, "服务器内部错误")]
+    [InlineData(-1, "İzlenen örneğe bağlanılamadı.")]
+    [InlineData(2, "İzlenen örneğe bağlanılamadı.")]
+    [InlineData(53, "İzlenen örneğe bağlanılamadı.")]
+    [InlineData(10060, "İzlenen örneğe bağlanılamadı.")]
+    [InlineData(11001, "İzlenen örneğe bağlanılamadı.")]
+    [InlineData(-2, "Sorgu zaman aşımına uğradı. Daha sonra tekrar deneyin.")]
+    [InlineData(229, "Yetersiz izin. İzleme hesabının izinlerini kontrol edin.")]
+    [InlineData(230, "Yetersiz izin. İzleme hesabının izinlerini kontrol edin.")]
+    [InlineData(262, "Yetersiz izin. İzleme hesabının izinlerini kontrol edin.")]
+    [InlineData(300, "Yetersiz izin. İzleme hesabının izinlerini kontrol edin.")]
+    [InlineData(1205, "Sorguda kilitlenme veya kilit çakışması oldu. Tekrar deneyin.")]
+    [InlineData(500, "Veritabanı sorgusu başarısız oldu.")]
+    [InlineData(null, "Sunucu işlemi tamamlayamadı.")]
     public void FriendlyMessage_错误号分类(int? number, string expected)
     {
         Assert.Equal(expected, ExceptionExtension.Classify(number));
@@ -68,6 +68,6 @@ public class MiscExtensionTests
     {
         Exception ex = new Exception("outer", new InvalidOperationException("SELECT secret FROM x"));
 
-        Assert.Equal("服务器内部错误", ex.FriendlyMessage());
+        Assert.Equal("Sunucu işlemi tamamlayamadı.", ex.FriendlyMessage());
     }
 }

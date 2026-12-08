@@ -74,8 +74,8 @@ public partial class MySqlProvider : IDatabaseProvider
                 if (!string.Equals(ps, "ON", StringComparison.OrdinalIgnoreCase))
                 {
                     Add("performance_schema = ON",
-                        "会话采样 / 实时阻塞 / Top SQL / 索引使用率不可用（digest 与锁等待数据源依赖 performance_schema）",
-                        "RDS 控制台修改参数组 performance_schema=ON 并重启实例（启动期参数，SET GLOBAL 无效）；自建实例 my.cnf [mysqld] 下 performance_schema=ON 后重启");
+                        "Oturum örnekleme, canlı engelleme, Top SQL ve indeks kullanımı için performance_schema gerekir.",
+                        "RDS parametre grubunda performance_schema=ON ayarlayın ve örneği yeniden başlatın. Kendi sunucunuzda my.cnf dosyasının [mysqld] bölümünde aynı ayarı yapın.");
                 }
                 else
                 {
@@ -84,8 +84,8 @@ public partial class MySqlProvider : IDatabaseProvider
                     catch (Exception ex)
                     {
                         Add("SELECT ON performance_schema.*",
-                            $"无法读取 performance_schema 表（会话采样 / 阻塞 / Top SQL 不可用）：{ex.GetDeepestException().Message.Sub(200)}",
-                            "GRANT SELECT ON performance_schema.* TO '<账号>'@'%';");
+                            $"performance_schema tabloları okunamadı. Oturum örnekleme, engelleme ve Top SQL kullanılamıyor: {ex.GetDeepestException().Message.Sub(200)}",
+                            "GRANT SELECT ON performance_schema.* TO '<hesap>'@'%';");
                     }
 
                     // ③ PROCESS 全局权限：threads / INNODB_TRX 按权限过滤其他账号的行（只授 SELECT 时
@@ -94,9 +94,9 @@ public partial class MySqlProvider : IDatabaseProvider
                             "/* dbpilot */ SELECT COUNT(*) AS Value FROM information_schema.USER_PRIVILEGES WHERE PRIVILEGE_TYPE = 'PROCESS'")
                         .FirstOrDefault() == 0)
                     {
-                        Add("PROCESS（全局）",
-                            "只能看到 DBPilot 自身连接的会话（threads / INNODB_TRX 按权限过滤其他账号的行），会话采样 / 阻塞不可用",
-                            "GRANT PROCESS ON *.* TO '<账号>'@'%';");
+                        Add("PROCESS (sunucu düzeyi)",
+                            "Hesap yalnız DBPilot oturumlarını görebiliyor. Başka hesaplardaki threads ve INNODB_TRX satırları, dolayısıyla oturum örnekleme ve engelleme analizi, erişilemez.",
+                            "GRANT PROCESS ON *.* TO '<hesap>'@'%';");
                     }
                 }
 
@@ -105,8 +105,8 @@ public partial class MySqlProvider : IDatabaseProvider
                 catch (Exception ex)
                 {
                     Add("SELECT ON mysql.slow_log",
-                        $"无法读取 mysql.slow_log 表（慢日志明细不可用）：{ex.GetDeepestException().Message.Sub(200)}",
-                        "GRANT SELECT ON mysql.slow_log TO '<账号>'@'%';");
+                        $"mysql.slow_log okunamadı. Yavaş sorgu ayrıntıları kullanılamıyor: {ex.GetDeepestException().Message.Sub(200)}",
+                        "GRANT SELECT ON mysql.slow_log TO '<hesap>'@'%';");
                 }
 
                 // ⑤ 慢日志开关（运行期可改，缺了 Ensure 采集期也会标注——这里接入时提前告知）
@@ -128,9 +128,9 @@ public partial class MySqlProvider : IDatabaseProvider
                         WHERE schema_name NOT IN ('information_schema', 'performance_schema', 'mysql', 'sys', '__recycle_bin__')
                         """).FirstOrDefault() == 0)
                 {
-                    Add("任意业务库 SELECT（当前 0 个业务库可见）",
-                        "库列表为空：索引使用率 / Top SQL / 慢日志的按库过滤不可用，逐库采集为空批次",
-                        "GRANT SELECT ON '<业务库>'.* TO '<账号>'@'%';");
+                    Add("En az bir kullanıcı veritabanında SELECT (görünen: 0)",
+                        "Kullanıcı veritabanı görünmüyor. İndeks kullanımı, Top SQL ve yavaş sorgu kayıtları veritabanına göre toplanamaz veya süzülemez.",
+                        "GRANT SELECT ON <veritabanı>.* TO '<hesap>'@'%';");
                 }
             }
             catch (Exception ex)
@@ -158,16 +158,16 @@ public partial class MySqlProvider : IDatabaseProvider
         if (vars.TryGetValue("slow_query_log", out var slog) && !string.Equals(slog, "ON", StringComparison.OrdinalIgnoreCase))
             list.Add(new MissingPermission
             {
-                Permission = $"slow_query_log = ON（当前 {slog}）",
-                Impact = "慢 SQL 明细不可用（事件不落 mysql.slow_log 表）",
-                FixScript = "SET GLOBAL slow_query_log = ON;（运行期即生效；亦可 RDS 参数组固化）",
+                Permission = $"slow_query_log = ON (mevcut: {slog})",
+                Impact = "Olaylar mysql.slow_log tablosuna yazılmadığı için sorgu ayrıntıları kullanılamıyor.",
+                FixScript = "SET GLOBAL slow_query_log = ON; (anında uygulanır, RDS parametre grubunda kalıcı hale getirilebilir)",
             });
         if (vars.TryGetValue("log_output", out var lo) && !lo.Contains("TABLE", StringComparison.OrdinalIgnoreCase))
             list.Add(new MissingPermission
             {
-                Permission = $"log_output 含 TABLE（当前 {lo}）",
-                Impact = "慢 SQL 明细不可用（log_output 无 TABLE 时 mysql.slow_log 表不收数据）",
-                FixScript = "SET GLOBAL log_output = 'TABLE';（运行期即生效；亦可 RDS 参数组固化）",
+                Permission = $"log_output, TABLE içermeli (mevcut: {lo})",
+                Impact = "log_output, TABLE içermediği için mysql.slow_log yavaş sorgu olaylarını almıyor.",
+                FixScript = "SET GLOBAL log_output = 'TABLE'; (anında uygulanır, RDS parametre grubunda kalıcı hale getirilebilir)",
             });
         return list;
     }
@@ -177,35 +177,35 @@ public partial class MySqlProvider : IDatabaseProvider
     /// 键缺失（防御：异常环境）不告警。症状口径与 README「MySQL 监控前置参数表」同源。</summary>
     internal static List<MissingPermission> EvaluatePsSizing(IReadOnlyDictionary<string, string> vars)
     {
-        const string rdsFix = "RDS 控制台参数组恢复官方默认值并重启实例（只读参数，SET GLOBAL 无效）；自建实例 my.cnf 调整后重启";
+        const string rdsFix = "RDS parametre grubunda varsayılan değeri geri yükleyip örneği yeniden başlatın. Kendi sunucunuzda my.cnf dosyasındaki değeri ayarlayıp yeniden başlatın.";
         var list = new List<MissingPermission>();
 
         if (vars.TryGetValue("performance_schema_max_digest_length", out var dl) && ParseLong(dl) <= 0)
             list.Add(new MissingPermission
             {
-                Permission = $"performance_schema_max_digest_length = 1024（当前 {dl}）",
-                Impact = "Top SQL 榜恒空（digest 全 NULL，静默无报错）",
+                Permission = $"performance_schema_max_digest_length = 1024 (mevcut: {dl})",
+                Impact = "Sorgu özetleri NULL olduğu için Top SQL sıralaması boş kalır.",
                 FixScript = rdsFix,
             });
         if (vars.TryGetValue("performance_schema_max_sql_text_length", out var stl) && ParseLong(stl) <= 0)
             list.Add(new MissingPermission
             {
-                Permission = $"performance_schema_max_sql_text_length = 1024（当前 {stl}）",
-                Impact = "SQL 真实样例文本恒空；自监控标记排除降级为特征模式兜底；阻塞\"睡着拿锁头\"的最后语句不可得",
+                Permission = $"performance_schema_max_sql_text_length = 1024 (mevcut: {stl})",
+                Impact = "Örnek SQL metni yok. İzleme sorguları yalnız desenle filtrelenir ve kilit tutan boş oturumun son ifadesi alınamaz.",
                 FixScript = rdsFix,
             });
         if (vars.TryGetValue("performance_schema_events_statements_history_size", out var hs) && ParseLong(hs) <= 0)
             list.Add(new MissingPermission
             {
-                Permission = $"performance_schema_events_statements_history_size = 10（当前 {hs}）",
-                Impact = "阻塞分析\"睡着拿锁头\"的最后语句补查不可得（events_statements_history 无行）",
+                Permission = $"performance_schema_events_statements_history_size = 10 (mevcut: {hs})",
+                Impact = "events_statements_history boş olduğu için kilit tutan boş oturumun son ifadesi bulunamıyor.",
                 FixScript = rdsFix,
             });
         if (vars.TryGetValue("performance_schema_max_statement_stack", out var ss) && ParseLong(ss) <= 1)
             list.Add(new MissingPermission
             {
-                Permission = $"performance_schema_max_statement_stack = 10（当前 {ss}）",
-                Impact = "存储过程体内语句连事件都不产生（语句栈深度不足，运行期开 statement/sp 仪器也无效）——语句历史/阻塞语句上下文受损；注：digest 榜在任何配置下都不含过程体内语句（sp/stmt 的 DIGEST 恒 NULL，MySQL 通用边界）",
+                Permission = $"performance_schema_max_statement_stack = 10 (mevcut: {ss})",
+                Impact = "İfade yığını derinliği, saklı yordam olaylarını ve engelleme bağlamını yakalamaya yetmiyor. MySQL sorgu özeti listesi yordam içindeki ifadeleri ayrıca içermez.",
                 FixScript = rdsFix,
             });
         return list;
@@ -228,7 +228,7 @@ public partial class MySqlProvider : IDatabaseProvider
 
             var ctx = CreateContext(cfg);
             var row = ctx.SqlQuery<ProbeRow>(sql).FirstOrDefault()
-                      ?? throw new InvalidOperationException("版本探测无返回行");
+                      ?? throw new InvalidOperationException("Sürüm sorgusu satır döndürmedi.");
 
             var utcNow = DateTime.SpecifyKind(row.UtcNow, DateTimeKind.Utc);
 
@@ -829,27 +829,27 @@ public partial class MySqlProvider : IDatabaseProvider
 
     // 永久不支持：MySQL 无优化器缺失索引建议对等数据源
     public Task<List<Core.Indexes.MissingIndexItem>> GetMissingIndexesAsync(InstanceConfig cfg, string dbName, CancellationToken ct = default)
-        => throw Unsupported("缺失索引建议");
+        => throw Unsupported("eksik indeks önerisi");
 
     // 永久不支持：information_schema 无表页数/碎片候选对等数据源
     public Task<List<Core.Indexes.FragTableInfo>> GetFragmentTablesAsync(InstanceConfig cfg, string dbName, int minPages, CancellationToken ct = default)
-        => throw Unsupported("索引碎片扫描");
+        => throw Unsupported("indeks parçalanması taraması");
 
     // 永久不支持：MySQL 无索引碎片率对等数据源
     public Task<List<Core.Indexes.IndexFragmentItem>> GetIndexFragmentationAsync(InstanceConfig cfg, string dbName, int objectId, int minPages, CancellationToken ct = default)
-        => throw Unsupported("索引碎片扫描");
+        => throw Unsupported("indeks parçalanması taraması");
 
     // 永久不支持：MySQL 无历史死锁事件流对等数据源（仅 Innodb_deadlocks 计数器）
     public Task<Core.Deadlocks.DeadlockReadResult> ReadDeadlockEventsAsync(InstanceConfig cfg, Core.Deadlocks.DeadlockCursor? cursor, CancellationToken ct = default)
-        => throw Unsupported("死锁事件读取");
+        => throw Unsupported("kilitlenme olaylarını okuma");
 
     // 永久不支持：MySQL 无计划缓存/历史聚合对等数据源（EXPLAIN 仅即时估算）
     public Task<List<Core.QueryPlan.QueryPlanRawRow>> GetQueryPlanStatsAsync(InstanceConfig cfg, TopSqlFilter? filter = null, CancellationToken ct = default)
-        => throw Unsupported("执行计划快照");
+        => throw Unsupported("yürütme planı anlık görüntüsü");
 
     // 永久不支持：MySQL 无 ShowPlan XML 对等物
     public Task<Dictionary<string, string>> GetQueryPlanXmlsAsync(InstanceConfig cfg, List<QueryPlanHandleRef> handles, CancellationToken ct = default)
-        => throw Unsupported("执行计划 XML 读取");
+        => throw Unsupported("yürütme planı XML okuma");
 
     // ---- 慢SQL：mysql.slow_log 表通道（替代 SQL Server 的 XE 会话 + fn_xe） ----
 
@@ -864,14 +864,14 @@ public partial class MySqlProvider : IDatabaseProvider
             var row = CreateContext(cfg).SqlQuery<SlowLogSettingRow>(
                     "/* dbpilot */ SELECT @@slow_query_log AS SlowQueryLog, @@log_output AS LogOutput")
                 .FirstOrDefault()
-                ?? throw new InvalidOperationException("慢日志配置探测无返回行");
+                ?? throw new InvalidOperationException("Yavaş sorgu günlüğü yapılandırma sorgusu satır döndürmedi.");
 
             if (row.SlowQueryLog != 1)
                 throw new InvalidOperationException(
-                    "实例未开启慢日志（slow_query_log=OFF）：RDS 控制台参数组设置 slow_query_log=ON（连同 long_query_time 阈值），自建实例 SET GLOBAL slow_query_log=ON");
+                    "slow_query_log kapalı. RDS parametre grubunda slow_query_log=ON ve long_query_time eşiğini ayarlayın. Kendi sunucunuzda SET GLOBAL slow_query_log=ON kullanın.");
             if (!($",{row.LogOutput},").Contains(",TABLE,", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException(
-                    $"慢日志输出目标不含 TABLE（当前 log_output={row.LogOutput}）：需含 TABLE（如 SET GLOBAL log_output='TABLE'，RDS 控制台参数组同理），FILE 形态平台不采集");
+                    $"log_output değeri TABLE içermiyor (mevcut: {row.LogOutput}). DBPilot toplaması için TABLE seçin. Kendi sunucunuzda SET GLOBAL log_output='TABLE' kullanabilirsiniz.");
         }, ct);
 
     /// <summary>

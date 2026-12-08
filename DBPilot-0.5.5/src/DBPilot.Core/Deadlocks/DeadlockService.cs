@@ -111,11 +111,11 @@ public class DeadlockService(IServiceProvider sp, IPlatformDialect dialect, Prov
     {
         var db = sp.GetService<DbContext>();
         if (db is null)
-            return ServiceResult<DeadlockDetail>.Failed(InstanceConfigResolver.DbNotConfiguredFor("查询死锁"));
+            return ServiceResult<DeadlockDetail>.Failed(InstanceConfigResolver.DbNotConfiguredFor("kilitlenme sorgulama"));
 
         var e = await db.Query<DbpilotDeadlockEvent>().FirstOrDefaultAsync(x => x.Id == eventId);
         if (e is null)
-            return ServiceResult<DeadlockDetail>.Failed($"死锁事件 {eventId} 不存在");
+            return ServiceResult<DeadlockDetail>.Failed($"Kilitlenme olayı {eventId} bulunamadı.");
 
         // 引擎能力守卫：事件所属实例不支持死锁读取时明确报错（与列表同口径）
         var reject = await InstanceConfigResolver.RejectUnsupportedAsync(db, registry, e.InstanceId, DbpilotFeatures.DeadlockEvents);
@@ -210,7 +210,7 @@ public class DeadlockService(IServiceProvider sp, IPlatformDialect dialect, Prov
     {
         var db = sp.GetService<DbContext>();
         if (db is null)
-            return ServiceResult<DeadlockMetricsTrend>.Failed(InstanceConfigResolver.DbNotConfiguredFor("查询死锁"));
+            return ServiceResult<DeadlockMetricsTrend>.Failed(InstanceConfigResolver.DbNotConfiguredFor("kilitlenme sorgulama"));
 
         var start = from ?? DateTime.UtcNow.AddDays(-1);
         var end = to ?? DateTime.UtcNow;
@@ -270,12 +270,12 @@ public class DeadlockService(IServiceProvider sp, IPlatformDialect dialect, Prov
 
     private static string TypeDesc(string t) => t.ToLowerInvariant() switch
     {
-        "keylock" => "KEY 锁",
-        "objectlock" => "OBJECT 锁",
-        "pagelock" => "PAGE 锁",
-        "ridlock" => "RID 锁",
-        "exchangeevent" => "并行交换",
-        "threadlock" => "线程（threadlock）",
+        "keylock" => "KEY kilidi",
+        "objectlock" => "OBJECT kilidi",
+        "pagelock" => "PAGE kilidi",
+        "ridlock" => "RID kilidi",
+        "exchangeevent" => "Paralel veri aktarımı",
+        "threadlock" => "İş parçacığı (threadlock)",
         _ => t,
     };
 }

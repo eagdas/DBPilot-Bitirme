@@ -18,7 +18,7 @@ public static class DeadlockReportParser
         if (root.Attribute("name")?.Value != "xml_deadlock_report") return null;
 
         var timeUtc = ParseTimestamp(root.Attribute("timestamp")?.Value)
-                      ?? throw new FormatException("XE event 缺少 timestamp 属性");
+                      ?? throw new FormatException("XE olayında timestamp özniteliği eksik.");
         var valueEl = root.Elements("data")
             .FirstOrDefault(d => (string?)d.Attribute("name") == "xml_report")?.Element("value");
         if (valueEl is null) return null;
@@ -126,9 +126,9 @@ public static class DeadlockReportParser
         else if (!string.IsNullOrEmpty(name))
             display = name!;
         else if (type == "exchangeEvent")
-            display = "并行交换（Parallelism Exchange）";
+            display = "Paralel veri aktarımı (Parallelism Exchange)";
         else if (type == "threadlock")
-            display = "线程（threadlock）";
+            display = "İş parçacığı (threadlock)";
         else
         {
             // 其余类型取关键属性拼摘要（如 metadatalock / memorylock / synchlock）

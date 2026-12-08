@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { fmtNum, fmtFixed, fmtPercent } from '../../utils/format'
+import { tr } from '../../locales/tr'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import {
@@ -49,7 +51,7 @@ function sqlBreakdown(row: TopSqlItem): [string, number][] {
   }
   return Object.entries(m).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])
 }
-const bucketZh = (k: string) => (k === 'io' ? 'IO（日志写+系统 IO）' : bucketNames.value[k]) ?? k
+const bucketZh = (k: string) => (k === 'io' ? 'G/Ç (günlük yazma ve sistem G/Ç)' : bucketNames.value[k]) ?? k
 const sqlBreakdownTotal = (row: TopSqlItem) =>
   sqlBreakdown(row).reduce((s, e) => s + e[1], 0) || 1
 /** 构成条总长：以当前榜单最大 AAS 为标尺（64px），行间长度直观可比 */
@@ -74,7 +76,7 @@ const topSqlLoading = ref(false)
 
 /** <1h 用实时值（10s 瞬时计数，整数）；≥1h 用分钟均值（可能小数）—— 对齐阿里云口径 */
 const isRealtime = () => rangeKey.value === '5m' || rangeKey.value === '30m'
-const granularity = () => (isRealtime() ? '10 秒' : '1 分钟')
+const granularity = () => (isRealtime() ? '10 sn' : '1 dk')
 
 /** 当前范围的起止（UTC ISO；custom 未选完整时返回 undefined，调用方前置拦截） */
 function currentRange(): { start?: string; end?: string } {
@@ -94,14 +96,14 @@ async function fetch() {
       cpuCores.value = r.cpuCores ?? undefined
       bucketNames.value = r.bucketNames ?? {}
       lastTickUtc.value = r.lastTickUtc ?? undefined
-      emptyReason.value = r.points.length ? '' : (r.lastTickUtc ? '时间范围内无样本' : '采样尚未开始（等待第一个 10s 采样）')
+      emptyReason.value = r.points.length ? '' : (r.lastTickUtc ? 'Zaman aralığında örnek yok.' : 'Örnekleme henüz başlamadı. İlk 10 saniyelik örnek bekleniyor.')
       render(r.points)
     } else {
       const r = await getAasHistory(instanceId.value, start, end)
       cpuCores.value = r.cpuCores ?? undefined
       bucketNames.value = r.bucketNames ?? {}
       lastTickUtc.value = undefined
-      emptyReason.value = r.points.length ? '' : '时间范围内无分钟聚合数据（采样运行满 1 分钟后生成）'
+      emptyReason.value = r.points.length ? '' : 'Zaman aralığında dakikalık veri yok. Örnekleme en az bir dakika sürmelidir.'
       render(r.points)
     }
     loadTopSql(start, end)
@@ -146,7 +148,7 @@ function buildSeries(points: AasPoint[]) {
   }))
   if (restKeys.length > 0) {
     series.push({
-      name: `其他（${restKeys.length}）`,
+      name: `Diğer (${restKeys.length})`,
       data: perPoint.map(m => restKeys.reduce((s, k) => s + (m[k] ?? 0), 0)),
       color: undefined as string | undefined,
     })
@@ -161,13 +163,13 @@ function mainOption() {
   const points = lastPoints
   const series = buildSeries(points)
   const times = points.map(p =>
-    dayjs(p.timeUtc).format(isRealtime() ? 'HH:mm:ss' : 'MM-DD HH:mm'))
+    dayjs(p.timeUtc).format(isRealtime() ? 'HH:mm:ss' : tr.date.shortMinute))
 
   // Waits 维度：图例 = 桶 key（英文），tooltip / 环图追加中文名
   const zhMap: Record<string, string> = {}
   if (dim.value === 'wait')
     for (const k of aasBucketOrder)
-      zhMap[displayKey(k)] = k === 'io' ? 'IO（日志写+系统 IO）' : bucketNames.value[k]
+      zhMap[displayKey(k)] = k === 'io' ? 'G/Ç (günlük yazma ve sistem G/Ç)' : bucketNames.value[k]
   const zhOf = dim.value === 'wait' ? (n: string) => zhMap[n] : undefined
 
   return {
@@ -180,19 +182,19 @@ function mainOption() {
               if (!Array.isArray(params) || !params.length) return ''
               const lines = params.map((p: any) => {
                 const zh = zhOf(p.seriesName)
-                return `${p.marker}${zh ? `${p.seriesName}（${zh}）` : p.seriesName}　${p.value}`
+                return `${p.marker}${zh ? `${p.seriesName} (${zh})` : p.seriesName} ${fmtNum(Number(p.value), 3)}`
               })
               return `${params[0].axisValue}<br/>${lines.join('<br/>')}`
             },
           }
         : {}),
     },
-    legend: { type: 'scroll', bottom: 0 },
+    legend: { type: 'scroll', bottom: 0, formatter: (name: string) => zhOf?.(name) || name },
     grid: { left: 48, right: 24, top: 32, bottom: 56 },
     xAxis: { type: 'category', data: times, boundaryGap: false },
     yAxis: {
       type: 'value',
-      name: '活跃会话数',
+      name: 'Etkin oturum sayısı',
       minInterval: 1,
       splitLine: { lineStyle: { type: 'dashed' } },   // 虚线水平网格（色值走主题）
     },
@@ -215,7 +217,7 @@ function mainOption() {
               silent: true,
               symbol: 'none',
               lineStyle: { color: CHART_COLORS.danger, type: 'dashed' as const, width: 1.5 },
-              label: { formatter: `max vCores = ${cpuCores.value}`, position: 'insideEndTop' as const },
+              label: { formatter: `En çok ${fmtNum(cpuCores.value)} sanal çekirdek`, position: 'insideEndTop' as const },
               data: [{ yAxis: cpuCores.value }],
             },
           }
@@ -248,7 +250,7 @@ function trendOption() {
     grid: { left: 48, right: 24, top: 16, bottom: 28 },
     xAxis: {
       type: 'category',
-      data: points.map(p => dayjs(p.timeUtc).format(isRealtime() ? 'HH:mm:ss' : 'MM-DD HH:mm')),
+      data: points.map(p => dayjs(p.timeUtc).format(isRealtime() ? 'HH:mm:ss' : tr.date.shortMinute)),
       boundaryGap: false,
     },
     yAxis: { type: 'value', name: 'AAS', minInterval: 1 },
@@ -320,11 +322,11 @@ onBeforeUnmount(() => {
 const topSqlColumns = [
   { title: '#', key: 'idx', width: 48 },
   { title: 'AAS', key: 'aas', width: 130 },
-  { title: 'SQL 指纹', key: 'fingerprint', width: 200, ellipsis: true },
-  { title: 'SQL 语句', key: 'sqlText', ellipsis: true },
+  { title: 'SQL parmak izi', key: 'fingerprint', width: 200, ellipsis: true },
+  { title: 'SQL ifadesi', key: 'sqlText', ellipsis: true },
 ]
 
-const fmtAas = (v: number) => v.toFixed(3)
+const fmtAas = (v: number) => fmtFixed(v, 3)
 </script>
 
 <template>
@@ -332,30 +334,30 @@ const fmtAas = (v: number) => v.toFixed(3)
     <a-card>
       <!-- 实例在顶栏全局选择，页内不再重复 -->
       <div class="toolbar" style="margin-bottom: 12px">
-        <span>时间：</span>
+        <span>Zaman</span>
         <a-select :value="rangeKey" style="width: 140px" :options="rangeOptions" @change="onPresetChange" />
         <a-range-picker
           v-model:value="customRange"
           show-time
-          format="YYYY-MM-DD HH:mm"
-          :placeholder="['开始时间', '结束时间']"
+          :format="tr.date.minute"
+          :placeholder="['Başlangıç', 'Bitiş']"
           :disabled-date="disabledDate"
           @change="onCustomChange"
         />
-        <a-button v-if="!isRealtime()" size="small" @click="fetch">刷新</a-button>
+        <a-button v-if="!isRealtime()" size="small" @click="fetch">Yenile</a-button>
         <template v-if="isRealtime()">
-          <span>自动刷新：</span>
+          <span>Otomatik yenile</span>
           <a-switch v-model:checked="autoRefresh" size="small" />
-          <span v-if="lastTickUtc" class="text-tertiary">最近采样 {{ dayjs(lastTickUtc).format('HH:mm:ss') }}</span>
+          <span v-if="lastTickUtc" class="text-tertiary">Son örnek {{ dayjs(lastTickUtc).format('HH:mm:ss') }}</span>
         </template>
-        <span class="text-tertiary">时间粒度：{{ granularity() }}</span>
+        <span class="text-tertiary">Zaman aralığı:{{ granularity() }}</span>
       </div>
 
       <!-- 标题 + AAS 分类（同行，分类靠右） -->
       <div style="display: flex; align-items: center; margin-bottom: 8px">
         <span style="font-weight: 600">Average Active Sessions (AAS)</span>
         <div style="margin-left: auto; display: flex; align-items: center; gap: 8px">
-          <span>AAS 分类：</span>
+          <span>AAS kategorisi</span>
           <a-select
             v-model:value="dim"
             style="width: 180px"
@@ -370,7 +372,7 @@ const fmtAas = (v: number) => v.toFixed(3)
     </a-card>
 
     <!-- Load By SQL：区间 Top10 AAS 贡献 -->
-    <a-card title="Load By SQL（点击行查看 SQL 详情与 AAS 趋势）">
+    <a-card title="Sorguya göre yük (SQL ayrıntısı ve AAS trendi için satıra tıklayın)">
       <a-table
         :columns="topSqlColumns"
         :data-source="topSql"
@@ -385,7 +387,7 @@ const fmtAas = (v: number) => v.toFixed(3)
           <template v-else-if="column.key === 'aas'">
             <div style="white-space: nowrap">
               {{ fmtAas((record as TopSqlItem).aas) }} <span class="text-tertiary">|</span>
-              <span class="text-tertiary">{{ (record as TopSqlItem).percent }}%</span>
+              <span class="text-tertiary">{{ fmtPercent((record as TopSqlItem).percent) }}</span>
             </div>
             <!-- AAS 构成条（第二行固定）：总长按该行 AAS/榜首 AAS 缩放，分段按构成占比、颜色与趋势图同源 -->
             <div
@@ -402,7 +404,7 @@ const fmtAas = (v: number) => v.toFixed(3)
               <span
                 v-for="[k, v] in sqlBreakdown(record as TopSqlItem)"
                 :key="k"
-                :title="`${displayKey(k)}（${bucketZh(k)}）: ${v.toFixed(2)}`"
+                :title="`${displayKey(k)} (${bucketZh(k)}): ${fmtFixed(v, 2)}`"
                 :style="{
                   width: `${(v / sqlBreakdownTotal(record as TopSqlItem)) * 100}%`,
                   background: colorOf(k),
@@ -417,7 +419,7 @@ const fmtAas = (v: number) => v.toFixed(3)
             <span v-if="(record as TopSqlItem).sqlText" style="font-family: monospace; font-size: 12px">
               {{ (record as TopSqlItem).sqlText!.replace(/\s+/g, ' ').slice(0, 160) }}
             </span>
-            <span v-else class="text-tertiary">（文本未采集）</span>
+            <span v-else class="text-tertiary">(Metin toplanmadı)</span>
           </template>
         </template>
       </a-table>
@@ -426,13 +428,13 @@ const fmtAas = (v: number) => v.toFixed(3)
     <!-- SQL 详情弹窗 -->
     <a-modal
       :open="detailOpen"
-      :title="`SQL 详情（${detailFp.slice(0, 16)}…）`"
+      :title="`SQL ayrıntısı (${detailFp.slice(0, 16)}…)`"
       :width="880"
       :footer="null"
       @cancel="closeDetail"
     >
       <a-spin :spinning="detailLoading">
-        <SqlText :text="detailSql || '（文本未采集）'" :max-height="200" />
+        <SqlText :text="detailSql || '(Metin toplanmadı)'" :max-height="200" />
         <div :ref="bind('trend')" style="height: 220px"></div>
       </a-spin>
     </a-modal>

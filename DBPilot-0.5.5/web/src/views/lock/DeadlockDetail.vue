@@ -38,12 +38,12 @@ function tranDur(p: DeadlockProcess) {
 
 // ---------- 死锁关系图（环形布局：沿等待环铺圆周，任意 N 方死锁连线零交叉） ----------
 const ResourceMeta: Record<string, { symbol: string; label: string }> = {
-  keylock: { symbol: 'diamond', label: '键锁 KEY' },
-  ridlock: { symbol: 'diamond', label: '行锁 RID' },
-  pagelock: { symbol: 'rect', label: '页锁 PAGE' },
-  objectlock: { symbol: 'roundRect', label: '对象锁 OBJECT' },
-  exchangeEvent: { symbol: 'triangle', label: '并行交换' },
-  databaselock: { symbol: 'rect', label: '库锁 DATABASE' },
+  keylock: { symbol: 'diamond', label: 'Anahtar kilidi (KEY)' },
+  ridlock: { symbol: 'diamond', label: 'Satır kilidi (RID)' },
+  pagelock: { symbol: 'rect', label: 'Sayfa kilidi (PAGE)' },
+  objectlock: { symbol: 'roundRect', label: 'Nesne kilidi (OBJECT)' },
+  exchangeEvent: { symbol: 'triangle', label: 'Paralel veri aktarımı' },
+  databaselock: { symbol: 'rect', label: 'Veritabanı kilidi (DATABASE)' },
 }
 
 function renderGraph() {
@@ -116,7 +116,7 @@ function renderGraph() {
         position: o.position,
         align: o.align,
         distance: 10,
-        formatter: `{spid|会话 ${p.spid}}${p.isVictim ? '{v| 牺牲者 }' : ''}\n{sub|${`${p.loginName ?? '-'}@${p.hostName ?? '-'}`.slice(0, 20)}}\n{sub|${(p.clientApp ?? '').slice(0, 14)}}`,
+        formatter: `{spid|Oturum ${p.spid}}${p.isVictim ? '{v| Kurban }' : ''}\n{sub|${`${p.loginName ?? '-'}@${p.hostName ?? '-'}`.slice(0, 20)}}\n{sub|${(p.clientApp ?? '').slice(0, 14)}}`,
         rich: {
           spid: { fontSize: 15, fontWeight: 'bold', color: p.isVictim ? palette.danger.text : palette.brand.primary, lineHeight: 20 },
           v: { fontSize: 10, color: '#fff', backgroundColor: palette.danger.text, padding: [1, 4], borderRadius: 3 },
@@ -182,16 +182,16 @@ function renderGraph() {
         if (p.dataType !== 'node') return ''
         const raw = p.data.raw
         if (p.data.kind === 'resource')
-          return [`<b>${raw.display}</b>`, `类型：${raw.resourceType}`, raw.mode ? `模式：${raw.mode}` : '']
+          return [`<b>${raw.display}</b>`, `Tür:${raw.resourceType}`, raw.mode ? `Mod:${raw.mode}` : '']
             .filter(Boolean).join('<br/>')
         const lines = [
-          `<b>会话 ${raw.spid}</b>${raw.isVictim ? '（牺牲进程）' : ''}`,
-          raw.loginName ? `${raw.loginName}@${raw.hostName ?? '-'}${raw.clientApp ? `（${raw.clientApp}）` : ''}` : '',
-          raw.isolationLevel ? `隔离级别：${raw.isolationLevel}` : '',
-          raw.lockMode ? `申请模式：${raw.lockMode}` : '',
-          raw.waitResource ? `等待资源：${raw.waitResource}` : '',
-          raw.trancount > 0 ? `事务数：${raw.trancount}（日志 ${raw.logUsed} KB）` : '',
-          raw.inputBuf ? `SQL：${raw.inputBuf.slice(0, 90).replace(/\s+/g, ' ')}` : '',
+          `<b>Oturum ${raw.spid}</b>${raw.isVictim ? '(Kurban işlem)' : ''}`,
+          raw.loginName ? `${raw.loginName}@${raw.hostName ?? '-'}${raw.clientApp ? ` (${raw.clientApp})` : ''}` : '',
+          raw.isolationLevel ? `Yalıtım düzeyi:${raw.isolationLevel}` : '',
+          raw.lockMode ? `İstenen mod:${raw.lockMode}` : '',
+          raw.waitResource ? `Beklenen kaynak:${raw.waitResource}` : '',
+          raw.trancount > 0 ? `İşlem sayısı:${raw.trancount}(Günlük ${raw.logUsed} KB)` : '',
+          raw.inputBuf ? `SQL: ${raw.inputBuf.slice(0, 90).replace(/\s+/g, ' ')}` : '',
         ].filter(Boolean)
         return lines.join('<br/>')
       },
@@ -243,25 +243,25 @@ onBeforeUnmount(() => {
 <template>
   <div class="page">
     <!-- 引擎守卫：无事件数据源的引擎整页空态不发请求 -->
-    <a-empty v-if="noEvents" description="该引擎无死锁事件明细数据源" style="padding: 48px 0" />
+    <a-empty v-if="noEvents" description="Bu motor ayrıntılı kilitlenme olayı verisi sağlamıyor." style="padding: 48px 0" />
     <a-spin v-else :spinning="loading">
       <template v-if="detail">
         <!-- 元信息 -->
         <a-card>
           <template #title>
             <a-space>
-              <a-button size="small" @click="router.back()">← 返回</a-button>
-              <span>死锁事件 #{{ detail.id }}</span>
+              <a-button size="small" @click="router.back()">← Geri</a-button>
+              <span>Kilitlenme olayı #{{ detail.id }}</span>
             </a-space>
           </template>
           <a-descriptions :column="4" size="small" bordered>
-            <a-descriptions-item label="死锁时间">{{ fmtTime(detail.eventTimeUtc) }}</a-descriptions-item>
-            <a-descriptions-item label="牺牲进程">
+            <a-descriptions-item label="Kilitlenme zamanı">{{ fmtTime(detail.eventTimeUtc) }}</a-descriptions-item>
+            <a-descriptions-item label="Kurban işlem">
               <a-tag color="red">{{ detail.victimSpids }}</a-tag>
               {{ detail.victimSummary ?? '-' }}
             </a-descriptions-item>
-            <a-descriptions-item label="另一进程">{{ detail.otherSummary ?? '-' }}</a-descriptions-item>
-            <a-descriptions-item label="指纹">
+            <a-descriptions-item label="Diğer işlem">{{ detail.otherSummary ?? '-' }}</a-descriptions-item>
+            <a-descriptions-item label="Parmak izi">
               <span style="font-family: consolas, monospace">{{ detail.fingerprint }}</span>
             </a-descriptions-item>
           </a-descriptions>
@@ -271,73 +271,73 @@ onBeforeUnmount(() => {
         <a-card
           v-for="p in detail.processes"
           :key="p.id"
-          :title="`会话 ${p.spid}${p.isVictim ? '（牺牲进程）' : ''}`"
+          :title="`Oturum ${p.spid}${p.isVictim ? '(Kurban işlem)' : ''}`"
           :class="{ 'victim-card': p.isVictim }"
           style="margin-top: 16px"
         >
           <a-descriptions :column="4" size="small">
-            <a-descriptions-item label="登录">{{ p.loginName ?? '-' }}@{{ p.hostName ?? '-' }}</a-descriptions-item>
-            <a-descriptions-item label="客户端程序">{{ p.clientApp ?? '-' }}</a-descriptions-item>
-            <a-descriptions-item label="隔离级别">{{ p.isolationLevel ?? '-' }}</a-descriptions-item>
-            <a-descriptions-item label="申请锁模式">{{ p.lockMode ?? '-' }}</a-descriptions-item>
-            <a-descriptions-item label="事务开始">{{ fmtTime(p.lastTranStartedUtc) }}{{ tranDur(p) ? `（${tranDur(p)}）` : '' }}</a-descriptions-item>
-            <a-descriptions-item label="最后批次开始">{{ fmtTime(p.lastBatchStartedUtc) }}</a-descriptions-item>
-            <a-descriptions-item label="开事务数">{{ p.trancount }}（日志 {{ p.logUsed }} KB）</a-descriptions-item>
-            <a-descriptions-item label="等待资源">{{ p.waitResource ?? '-' }}</a-descriptions-item>
+            <a-descriptions-item label="Oturum açma">{{ p.loginName ?? '-' }}@{{ p.hostName ?? '-' }}</a-descriptions-item>
+            <a-descriptions-item label="İstemci programı">{{ p.clientApp ?? '-' }}</a-descriptions-item>
+            <a-descriptions-item label="Yalıtım düzeyi">{{ p.isolationLevel ?? '-' }}</a-descriptions-item>
+            <a-descriptions-item label="İstenen kilit modu">{{ p.lockMode ?? '-' }}</a-descriptions-item>
+            <a-descriptions-item label="İşlem başlangıcı">{{ fmtTime(p.lastTranStartedUtc) }}{{ tranDur(p) ? ` (${tranDur(p)})` : '' }}</a-descriptions-item>
+            <a-descriptions-item label="Son sorgu grubu başlangıcı">{{ fmtTime(p.lastBatchStartedUtc) }}</a-descriptions-item>
+            <a-descriptions-item label="Açık işlem sayısı">{{ p.trancount }}(Günlük {{ p.logUsed }} KB)</a-descriptions-item>
+            <a-descriptions-item label="Beklenen kaynak">{{ p.waitResource ?? '-' }}</a-descriptions-item>
           </a-descriptions>
 
           <div v-if="p.inputBuf" style="margin-top: 8px">
-            <div style="font-weight: 600; margin-bottom: 4px">SQL 全文（inputbuf）</div>
+            <div style="font-weight: 600; margin-bottom: 4px">Tam SQL metni (inputbuf)</div>
             <SqlText :text="p.inputBuf" :max-height="220" />
           </div>
           <div v-if="frameLines(p.executionStack)" style="margin-top: 12px">
-            <div style="font-weight: 600; margin-bottom: 4px">执行栈（前 {{ p.executionStack.length }} 帧）</div>
+            <div style="font-weight: 600; margin-bottom: 4px">Yürütme yığını (ilk {{ p.executionStack.length }} çerçeve)</div>
             <pre class="stack-pre">{{ frameLines(p.executionStack)!.join('\n') }}</pre>
           </div>
         </a-card>
 
         <!-- 死锁关系图（进程节点 + 资源节点 + 申请/持有边，victim 红描边） -->
-        <a-card title="死锁关系图" style="margin-top: 16px">
+        <a-card title="Kilitlenme grafiği" style="margin-top: 16px">
           <div ref="chartEl" style="height: 480px; border: 1px solid var(--border-color-split); border-radius: 8px"></div>
           <!-- 图例：图形 + 文字映射（颜色/形状与图内节点和边一致） -->
           <div class="graph-legend">
             <div class="legend-row">
               <span class="lg-item">
                 <svg width="34" height="18" viewBox="0 0 34 18"><rect x="2" y="2" width="30" height="14" rx="3"   stroke-width="2" style="fill:var(--color-primary-bg, #e6f4ff);stroke:var(--color-primary, #1677ff)" /></svg>
-                进程
+                İşlem
               </span>
               <span class="lg-item">
                 <svg width="34" height="18" viewBox="0 0 34 18"><rect x="2" y="2" width="30" height="14" rx="3" fill="rgba(255,77,79,.08)"  stroke-width="2.5" style="stroke:var(--danger-text, #ff4d4f)" /></svg>
-                牺牲进程（顶部）
+                Kurban işlem (üstte)
               </span>
               <span class="lg-item">
                 <svg width="22" height="20" viewBox="0 0 22 20"><polygon points="11,1 21,10 11,19 1,10" fill="rgba(82,196,26,.08)"  stroke-width="2" style="stroke:var(--success-text, #52c41a)" /></svg>
-                键 / 行锁
+                Anahtar veya satır kilidi
               </span>
               <span class="lg-item">
                 <svg width="26" height="18" viewBox="0 0 26 18"><rect x="2" y="2" width="22" height="14" rx="2" fill="rgba(82,196,26,.08)"  stroke-width="2" style="stroke:var(--success-text, #52c41a)" /></svg>
-                页 / 对象锁
+                Sayfa veya nesne kilidi
               </span>
               <span class="lg-item">
                 <svg width="24" height="20" viewBox="0 0 24 20"><polygon points="12,2 22,18 2,18" fill="rgba(82,196,26,.08)"  stroke-width="2" style="stroke:var(--success-text, #52c41a)" /></svg>
-                并行交换
+                Paralel veri aktarımı
               </span>
             </div>
             <div class="legend-row">
               <span class="lg-item">
                 <svg width="42" height="14" viewBox="0 0 42 14"><line x1="2" y1="7" x2="32" y2="7"  stroke-width="2" style="stroke:var(--color-primary, #1677ff)" /><polygon points="32,2 42,7 32,12"  style="fill:var(--color-primary, #1677ff)" /></svg>
-                申请（进程 → 资源）
+                İstek (işlem → kaynak)
               </span>
               <span class="lg-item">
                 <svg width="42" height="14" viewBox="0 0 42 14"><line x1="2" y1="7" x2="32" y2="7"  stroke-width="2" stroke-dasharray="5 4" style="stroke:var(--warning-text, #fa8c16)" /><polygon points="32,2 42,7 32,12"  style="fill:var(--warning-text, #fa8c16)" /></svg>
-                持有（资源 → 进程）
+                Tutulan kilit (kaynak → işlem)
               </span>
-              <span class="lg-item lg-note">环形布局 = 等待环（顺时针）；悬停看详情，滚轮缩放可拖拽</span>
+              <span class="lg-item lg-note">Bekleme döngüsü saat yönünde gösterilir. Ayrıntı için üzerine gelin, grafiği sürükleyerek kaydırın veya tekerlekle yakınlaştırın.</span>
             </div>
           </div>
         </a-card>
       </template>
-      <a-empty v-else-if="!loading" description="事件不存在" style="padding: 48px 0" />
+      <a-empty v-else-if="!loading" description="Olay bulunamadı." style="padding: 48px 0" />
     </a-spin>
   </div>
 </template>

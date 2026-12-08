@@ -29,7 +29,7 @@ public class SlowSqlController(SlowSqlService service) : ApiControllerBase
     {
         var item = await service.GetDetailAsync(rowId);
         return item is null
-            ? Ok(ApiResponse.Fail($"慢SQL记录 {rowId} 不存在"))
+            ? Ok(ApiResponse.Fail($"Yavaş sorgu kaydı {rowId} bulunamadı."))
             : Ok(ApiResponse.Ok(item));
     }
 

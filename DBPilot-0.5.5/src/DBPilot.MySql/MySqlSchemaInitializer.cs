@@ -25,7 +25,7 @@ public partial class MySqlSchemaInitializer(string connectionString, ILogger? lo
         {
             // 库名来自连接串配置，非用户输入；标识符再校验一次防注入
             if (!IdentifierRegex().IsMatch(dbName))
-                throw new InvalidOperationException($"非法数据库名：{dbName}");
+                throw new InvalidOperationException($"Geçersiz veritabanı adı: {dbName}");
 
             builder.Database = string.Empty;   // 目标库可能不存在，先无库连接
             using (var conn = new MySqlConnection(builder.ConnectionString))
@@ -35,11 +35,11 @@ public partial class MySqlSchemaInitializer(string connectionString, ILogger? lo
                     $"CREATE DATABASE IF NOT EXISTS `{dbName}` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci", conn);
                 create.ExecuteNonQuery();
             }
-            logger?.LogInformation("平台库 {DbName} 已就绪（不存在时自动创建）", dbName);
+            logger?.LogInformation("{DbName} platform veritabanı hazır. Eksikse otomatik oluşturuldu.", dbName);
         }
 
         var batches = SplitBatches(ReadEmbeddedSchema());
-        logger?.LogInformation("平台库结构初始化（mysql）：共 {Count} 个批次", batches.Length);
+        logger?.LogInformation("MySQL platform şeması başlatılıyor ({Count} grup).", batches.Length);
 
         using (var conn = new MySqlConnection(connectionString))
         {
@@ -57,7 +57,7 @@ public partial class MySqlSchemaInitializer(string connectionString, ILogger? lo
                 logger);
         }
 
-        logger?.LogInformation("平台库结构初始化完成");
+        logger?.LogInformation("Platform veritabanı şeması hazır.");
     }
 
 
@@ -81,7 +81,7 @@ public partial class MySqlSchemaInitializer(string connectionString, ILogger? lo
     public static string ReadEmbeddedSchema()
     {
         using var stream = typeof(MySqlSchemaInitializer).Assembly.GetManifestResourceStream(SchemaResourceName)
-            ?? throw new InvalidOperationException($"未找到内嵌资源 {SchemaResourceName}");
+            ?? throw new InvalidOperationException($"Gömülü kaynak bulunamadı: {SchemaResourceName}");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

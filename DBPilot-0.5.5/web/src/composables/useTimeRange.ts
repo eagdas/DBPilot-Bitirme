@@ -11,14 +11,14 @@ export interface TimeRangePreset {
 
 /** 标准档位（慢SQL/阻塞/死锁等页面通用） */
 export const DEFAULT_TIME_PRESETS: TimeRangePreset[] = [
-  { value: '5m', label: '最近 5 分钟', minutes: 5 },
-  { value: '30m', label: '最近 30 分钟', minutes: 30 },
-  { value: '1h', label: '最近 1 小时', minutes: 60 },
-  { value: '2h', label: '最近 2 小时', minutes: 120 },
-  { value: '6h', label: '最近 6 小时', minutes: 360 },
-  { value: '24h', label: '最近 24 小时', minutes: 1440 },
-  { value: '3d', label: '最近 3 天', minutes: 4320 },
-  { value: '7d', label: '最近 7 天', minutes: 10080 },
+  { value: '5m', label: 'Son 5 dakika', minutes: 5 },
+  { value: '30m', label: 'Son 30 dakika', minutes: 30 },
+  { value: '1h', label: 'Son 1 saat', minutes: 60 },
+  { value: '2h', label: 'Son 2 saat', minutes: 120 },
+  { value: '6h', label: 'Son 6 saat', minutes: 360 },
+  { value: '24h', label: 'Son 24 saat', minutes: 1440 },
+  { value: '3d', label: 'Son 3 gün', minutes: 4320 },
+  { value: '7d', label: 'Son 7 gün', minutes: 10080 },
 ]
 
 /**
@@ -34,7 +34,7 @@ export function useTimeRange(opts: {
   onApply?: () => void
 } = {}) {
   const presets = opts.presets ?? DEFAULT_TIME_PRESETS
-  const rangeOptions = [...presets.map(({ value, label }) => ({ value, label })), { value: 'custom', label: '自定义' }]
+  const rangeOptions = [...presets.map(({ value, label }) => ({ value, label })), { value: 'custom', label: 'Özel aralık' }]
   const minutes: Record<string, number> = Object.fromEntries(presets.map(p => [p.value, p.minutes]))
   const maxPreset = presets.reduce((a, b) => (b.minutes > a.minutes ? b : a))
 
@@ -59,7 +59,7 @@ export function useTimeRange(opts: {
       return
     }
     if (dates[1].diff(dates[0], 'minute') > maxPreset.minutes) {
-      message.warning(`自定义时间跨度不能大于${maxPreset.label}`)
+      message.warning(`Özel aralık ${maxPreset.label.toLocaleLowerCase('tr-TR').replace(/^son /, '')} ile sınırlıdır.`)
       customRange.value = [dates[0], dates[0].add(maxPreset.minutes, 'minute')]
     } else {
       customRange.value = dates

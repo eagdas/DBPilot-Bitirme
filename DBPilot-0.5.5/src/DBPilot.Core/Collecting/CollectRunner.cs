@@ -75,15 +75,15 @@ public static class CollectRunner
                 {
                     // 引擎能力边界（未注册引擎 / 功能无对等数据源）：按实例静默跳过，不计退避不 WARN——
                     // 同引擎每拍都会走到这里，记 Debug 留痕即可（各 Provider 显式抛出）
-                    Log.Debug(ex, "实例 {Instance}（{Id}）引擎 {Engine} 不支持{Label}，跳过", e.Name, e.Id, e.Engine, label);
+                    Log.Debug(ex, "{Instance} ({Id}) örneğinde {Engine} motoru {Label} işlemini desteklemiyor. Atlandı.", e.Name, e.Id, e.Engine, label);
                 }
                 catch (Exception ex)
                 {
                     if (state.OnFailure(options.FailureThreshold, options.BackoffSeconds))
-                        Log.Warning(ex, "实例 {Instance}（{Id}）连续{Label}失败 {Threshold} 次，退避 {Backoff}s",
+                        Log.Warning(ex, "{Instance} ({Id}) örneğinde {Label} ardışık {Threshold} kez başarısız oldu. {Backoff} saniye sonra yeniden denenir.",
                             e.Name, e.Id, label, options.FailureThreshold, options.BackoffSeconds);
                     else
-                        Log.Debug(ex, "实例 {Instance}（{Id}）{Label}失败", e.Name, e.Id, label);
+                        Log.Debug(ex, "{Instance} ({Id}) örneğinde {Label} başarısız oldu.", e.Name, e.Id, label);
                 }
             });
 

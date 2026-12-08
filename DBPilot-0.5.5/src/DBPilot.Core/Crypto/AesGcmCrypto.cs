@@ -35,11 +35,11 @@ public class AesGcmCrypto(string masterSecret)
     public string Decrypt(string cipherText)
     {
         if (!cipherText.StartsWith(VersionPrefix, StringComparison.Ordinal))
-            throw new FormatException("凭据密文格式不正确");
+            throw new FormatException("Şifreli kimlik bilgisi biçimi geçersiz.");
 
         var payload = Convert.FromBase64String(cipherText[VersionPrefix.Length..]);
         if (payload.Length < NonceSize + TagSize)
-            throw new FormatException("凭据密文长度不合法");
+            throw new FormatException("Şifreli kimlik bilgisi uzunluğu geçersiz.");
 
         var nonce = payload[..NonceSize];
         var cipher = payload[NonceSize..^TagSize];

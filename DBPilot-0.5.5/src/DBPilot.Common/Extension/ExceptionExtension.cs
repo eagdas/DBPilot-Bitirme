@@ -29,7 +29,7 @@ public static class ExceptionExtension
     public static string FriendlyMessage(this Exception ex)
     {
         var deepest = ex.GetDeepestException();
-        Log.Debug(deepest, "查询失败根因（仅日志）");
+        Log.Debug(deepest, "Sorgu hatasının ayrıntısı (yalnız günlükte)");
 
         return Classify(deepest is SqlException sql ? sql.Number : null);
     }
@@ -37,11 +37,11 @@ public static class ExceptionExtension
     /// <summary>SqlException 错误号 → 文案（单测覆盖；null = 非 SQL 异常）。</summary>
     internal static string Classify(int? number) => number switch
     {
-        -1 or 2 or 53 or 10060 or 11001 => "连接被监控实例失败",
-        -2 => "查询超时，请稍后重试",
-        229 or 230 or 262 or 300 => "权限不足，请检查被监控账号权限",
-        1205 => "查询发生死锁/锁冲突，请重试",
-        not null => "数据库查询失败",
-        _ => "服务器内部错误",
+        -1 or 2 or 53 or 10060 or 11001 => "İzlenen örneğe bağlanılamadı.",
+        -2 => "Sorgu zaman aşımına uğradı. Daha sonra tekrar deneyin.",
+        229 or 230 or 262 or 300 => "Yetersiz izin. İzleme hesabının izinlerini kontrol edin.",
+        1205 => "Sorguda kilitlenme veya kilit çakışması oldu. Tekrar deneyin.",
+        not null => "Veritabanı sorgusu başarısız oldu.",
+        _ => "Sunucu işlemi tamamlayamadı.",
     };
 }

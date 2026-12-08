@@ -70,8 +70,8 @@ internal static class EngineResolution
         var engine = (explicitEngine ?? builder.Configuration.GetSection(DbpilotConfigKeys.PlatformEngine).Get<string>())?.Trim();
         if (string.IsNullOrEmpty(engine))
             throw new InvalidOperationException(
-                "未指定平台库引擎（PlatformEngine 无默认值，必须显式指定）——"
-                + "全家桶写 DbpilotOptions.PlatformEngine（如 DbpilotEngine.SqlServer），配置形态写 DBPilot:PlatformEngine");
+                "Platform veritabanı motoru belirtilmedi. PlatformEngine açıkça yapılandırılmalıdır."
+                + "Kodda DbpilotOptions.PlatformEngine (ör. DbpilotEngine.SqlServer), yapılandırmada DBPilot:PlatformEngine değerini ayarlayın.");
 
         return engine!;
     }
@@ -92,8 +92,8 @@ internal static class EngineResolution
         var module = modules.FirstOrDefault(m => string.Equals(m.Engine, engine, StringComparison.OrdinalIgnoreCase));
         if (module is null)
             throw new InvalidOperationException(
-                $"未找到平台库引擎「{engine}」的存储模块（已注册：{string.Join(" / ", modules.Select(m => m.Engine))}）"
-                + "——请确认已引用对应引擎包（DBPilot.SqlServer / DBPilot.MySql / DBPilot.PostgreSql / DBPilot.Sqlite）");
+                $"«{engine}» platform motoru için depolama modülü bulunamadı (kayıtlı: {string.Join(" / ", modules.Select(m => m.Engine))}）"
+                + "İlgili motor paketinin projeye eklendiğini doğrulayın (DBPilot.SqlServer / DBPilot.MySql / DBPilot.PostgreSql / DBPilot.Sqlite).");
 
         return module;
     }

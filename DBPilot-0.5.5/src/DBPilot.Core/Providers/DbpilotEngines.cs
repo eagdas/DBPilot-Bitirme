@@ -34,11 +34,11 @@ public static class DbpilotEngines
 /// </summary>
 public static class DbpilotFeatures
 {
-    public const string DeadlockEvents = "死锁事件读取";
-    public const string QueryPlanSnapshot = "执行计划快照";
-    public const string MissingIndex = "缺失索引建议";
-    public const string Fragmentation = "碎片扫描";
-    public const string SlowSqlXeChannel = "慢SQL XE 文件会话";
+    public const string DeadlockEvents = "kilitlenme olaylarını okuma";
+    public const string QueryPlanSnapshot = "yürütme planı anlık görüntüsü";
+    public const string MissingIndex = "eksik indeks önerisi";
+    public const string Fragmentation = "parçalanma taraması";
+    public const string SlowSqlXeChannel = "yavaş sorgu XE dosya oturumu";
 }
 
 /// <summary>

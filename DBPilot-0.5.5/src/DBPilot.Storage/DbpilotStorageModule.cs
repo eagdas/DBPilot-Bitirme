@@ -49,7 +49,7 @@ public sealed class PlatformStorageRegistry
             return module;
 
         throw new InvalidOperationException(
-            $"未找到平台库引擎「{engine}」的存储模块（已注册：{string.Join(" / ", Engines)}）——请确认已引用对应引擎包（DBPilot.SqlServer / DBPilot.MySql / DBPilot.PostgreSql / DBPilot.Sqlite）");
+            $"«{engine}» platform motoru için depolama modülü bulunamadı (kayıtlı: {string.Join(" / ", Engines)}). İlgili motor paketinin başvurulduğunu doğrulayın (DBPilot.SqlServer / DBPilot.MySql / DBPilot.PostgreSql / DBPilot.Sqlite).");
     }
 }
 

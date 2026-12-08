@@ -44,9 +44,9 @@ public class SessionSamplingService(IServiceProvider sp, AesGcmCrypto crypto, ID
         var detections = new ConcurrentBag<BlockingDetection>();
         var sampledInstanceIds = new ConcurrentBag<int>();
 
-        await CollectRunner.ForEachEnabledAsync(entities, states, options, "采样", ct, async (e, token) =>
+        await CollectRunner.ForEachEnabledAsync(entities, states, options, "örnekleme", ct, async (e, token) =>
         {
-            var state = states.Of(e.Id, "采样");
+            var state = states.Of(e.Id, "örnekleme");
             var detection = await SampleOneAsync(e, token);
             state.OnSuccess();
             sampledInstanceIds.Add(e.Id);
@@ -54,7 +54,7 @@ public class SessionSamplingService(IServiceProvider sp, AesGcmCrypto crypto, ID
         });
 
         // 平台库写（阻塞事件留痕）串行执行
-        await CollectRunner.PersistAsync("阻塞事件留痕落库失败",
+        await CollectRunner.PersistAsync("Engelleme olayı kaydedilemedi.",
             () => PersistBlockingEventsAsync(db, [.. sampledInstanceIds], [.. detections]));
     }
 
@@ -88,7 +88,7 @@ public class SessionSamplingService(IServiceProvider sp, AesGcmCrypto crypto, ID
             try { heads = await provider.GetHeadBlockersAsync(cfg, headIds, ct); }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                Log.Debug(ex, "头阻塞者补查失败（留痕降级为无头信息）实例 {Id}", e.Id);
+                Log.Debug(ex, "{Id} örneğinin kök engelleyicisi sorgulanamadı. Kayıt, kök bilgisi olmadan tutuldu.", e.Id);
             }
         }
         if (heads.Count > 0)

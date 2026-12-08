@@ -19,14 +19,14 @@ public class DbpilotUnsupportedException : Exception
     /// <summary>引擎未注册（路由层）：报错附带已注册引擎清单与接入指引。</summary>
     public static DbpilotUnsupportedException NotRegistered(string? engine, IReadOnlyCollection<string> registered)
     {
-        var known = string.Join("、", registered);
+        var known = string.Join(", ", registered);
         return new DbpilotUnsupportedException(
             engine ?? string.Empty,
-            $"未注册引擎「{engine ?? "(空)"}」（已注册：{(known.Length > 0 ? known : "无")}）。"
-            + " 请为宿主引用对应引擎包（DBPilot.SqlServer / DBPilot.MySql / DBPilot.PostgreSql，引用即自动注册）。");
+            $"«{engine ?? "(boş)"}» motoru kayıtlı değil (kayıtlı: {(known.Length > 0 ? known : "yok")})."
+            + " İlgili motor paketini sunucu projesine ekleyin (DBPilot.SqlServer / DBPilot.MySql / DBPilot.PostgreSql). Başvurulan motor otomatik kaydolur.");
     }
 
     /// <summary>功能无对等数据源（Provider 层）：如「死锁事件读取不支持 MySQL 实例」。</summary>
     public static DbpilotUnsupportedException Feature(string engine, string feature)
-        => new(engine, $"{feature}不支持 {engine} 实例（无对等数据源）");
+        => new(engine, $"{engine} motoru {feature} işlemini desteklemiyor. Uygun veri kaynağı bulunamadı.");
 }

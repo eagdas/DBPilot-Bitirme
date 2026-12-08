@@ -167,11 +167,11 @@ public class MissingIndexSnapshotTests
     [Fact]
     public void InaccessibleDbs_Create_含库名与修复指引()
     {
-        var msg = DbpilotInaccessibleDbsException.Create("缺失索引", ["dbA", "dbB"]).Message;
+        var msg = DbpilotInaccessibleDbsException.Create("eksik indeksler", ["dbA", "dbB"]).Message;
 
         Assert.Contains("dbA、dbB", msg);
-        Assert.Contains("缺失索引采集", msg);
-        Assert.Contains("用户映射或库内权限不足", msg);           // 文案覆盖两类根因
+        Assert.Contains("eksik indeksler toplama", msg);
+        Assert.Contains("eşlenmemiş veya yetkisi eksik", msg);
         Assert.Contains("CREATE USER", msg);                     // 修复指引核心动作
         Assert.Contains("VIEW DATABASE STATE", msg);             // 碎片扫描所需权限
     }

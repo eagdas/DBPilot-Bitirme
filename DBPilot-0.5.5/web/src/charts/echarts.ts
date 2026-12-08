@@ -8,10 +8,14 @@ import * as echarts from 'echarts/core'
 import { BarChart, GraphChart, LineChart } from 'echarts/charts'
 import { GraphicComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
+import chartTurkish from 'echarts/lib/i18n/langTR.js'
 import { FONT_FAMILY, palette } from '../theme/palette'
+import { tr } from '../locales/tr'
+import { fmtNum } from '../utils/format'
 
 // MarkLineComponent：markLine（趋势页事件叠加虚线）是独立组件，漏注册时静默不画（无报错）
 echarts.use([LineChart, BarChart, GraphChart, GraphicComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent, CanvasRenderer])
+echarts.registerLocale(tr.chartLocale, chartTurkish)
 
 export { echarts }
 export type { EChartsCoreOption } from 'echarts/core'
@@ -48,6 +52,7 @@ echarts.registerTheme(CHART_THEME, {
   textStyle: { color: palette.text.secondary, fontFamily: FONT_FAMILY },
   legend: { textStyle: { color: palette.text.secondary } },
   tooltip: {
+    valueFormatter: (value: unknown) => typeof value === 'number' ? fmtNum(value, 3) : String(value ?? '-'),
     backgroundColor: '#ffffff',
     borderColor: palette.border.strong,
     borderWidth: 1,
@@ -55,14 +60,14 @@ echarts.registerTheme(CHART_THEME, {
     extraCssText: 'box-shadow: 0 4px 16px rgba(31,45,61,.12);',
   },
   categoryAxis: axisCommon,
-  valueAxis: axisCommon,
+  valueAxis: { ...axisCommon, axisLabel: { ...axisCommon.axisLabel, formatter: (value: number) => fmtNum(value, 3) } },
   timeAxis: axisCommon,
   logAxis: axisCommon,
 })
 
 /** 统一 init 入口：自动挂 dbpilot 主题 */
 export function initChart(el: HTMLElement) {
-  return echarts.init(el, CHART_THEME)
+  return echarts.init(el, CHART_THEME, { locale: tr.chartLocale })
 }
 
 /** v-if 分支翻转后容器是重建的新 DOM：句柄绑的 DOM 已不是当前容器（或已 dispose）时释放，

@@ -63,7 +63,7 @@ public static class SchemaMigrations
 
             string script;
             using (var stream = assembly.GetManifestResourceStream(resource)
-                       ?? throw new InvalidOperationException($"未找到内嵌资源 {resource}"))
+                       ?? throw new InvalidOperationException($"Gömülü kaynak bulunamadı: {resource}"))
             using (var reader2 = new StreamReader(stream))
             {
                 script = reader2.ReadToEnd();
@@ -79,7 +79,7 @@ public static class SchemaMigrations
             catch (Exception ex) when (treatAsApplied(ex))
             {
                 // 新建库已由 schema.sql 建好同结构（或迁移重复执行）：按已应用处理
-                logger?.LogInformation("迁移 {Key} 目标已存在，标记为已应用", key);
+                logger?.LogInformation("{Key} geçişinin hedefi zaten var. Uygulanmış olarak işaretlendi.", key);
             }
 
             using (var insert = conn.CreateCommand())
@@ -92,7 +92,7 @@ public static class SchemaMigrations
                 insert.ExecuteNonQuery();
             }
 
-            logger?.LogInformation("已应用平台库迁移 {Key}", key);
+            logger?.LogInformation("Platform şeması geçişi uygulandı: {Key}", key);
         }
     }
 }

@@ -28,7 +28,7 @@ public static class AppPipelineExtension
         }
         catch (Exception ex)
         {
-            app.Logger.LogWarning(ex, "平台库结构初始化失败（数据库不可达时功能接口将不可用），服务继续启动");
+            app.Logger.LogWarning(ex, "Platform veritabanı şeması başlatılamadı. Sunucu açıldı, veri gerektiren uçlar bağlantı sağlanana kadar kullanılamayabilir.");
         }
 
         return app;

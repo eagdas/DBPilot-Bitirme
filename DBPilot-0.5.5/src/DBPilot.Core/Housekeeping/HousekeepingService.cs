@@ -76,7 +76,7 @@ public class HousekeepingService(IServiceProvider sp, HousekeepingOptions option
                 if (affected < options.BatchSize) break;   // 不足一批 = 该表清完
             }
             if (total > 0)
-                Log.Information("Housekeeping：{Table} 清理 {Days} 天前数据 {Count} 行", table, days, total);
+                Log.Information("Housekeeping: {Table} tablosundan {Days} günden eski {Count} satır temizlendi.", table, days, total);
         }
     }
 }

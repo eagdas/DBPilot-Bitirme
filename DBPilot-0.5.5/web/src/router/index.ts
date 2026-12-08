@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import MainLayout from '../layouts/MainLayout.vue'
 import { useAuthStore } from '../stores/auth'
+import { tr } from '../locales/tr'
 
 /**
  * 页面路由树（路由 path 与菜单/侧栏一致）。
@@ -20,17 +21,17 @@ const router = createRouter({
       component: MainLayout,
       children: [
         { path: '', redirect: '/overview' },
-        { path: 'overview', name: 'instance-overview', component: () => import('../views/instance/Overview.vue'), meta: { title: '实例概览' } },
-        { path: 'instance', name: 'instance-list', component: () => import('../views/instance/List.vue'), meta: { title: '实例管理' } },
-        { path: 'performance/insight', name: 'performance-insight', component: () => import('../views/performance/PerformanceInsight.vue'), meta: { title: '性能洞察' } },
-        { path: 'performance/missing-index', name: 'missing-index', component: () => import('../views/performance/MissingIndex.vue'), meta: { title: '缺失索引' } },
-        { path: 'performance/index-usage', name: 'index-usage', component: () => import('../views/performance/IndexUsage.vue'), meta: { title: '索引使用' } },
-        { path: 'performance/topsql', name: 'top-sql', component: () => import('../views/performance/TopSql.vue'), meta: { title: 'Top SQL' } },
-        { path: 'performance/metrics', name: 'metrics-trend', component: () => import('../views/performance/MetricsTrend.vue'), meta: { title: '性能趋势' } },
-        { path: 'lock/deadlocks', name: 'deadlock-list', component: () => import('../views/lock/DeadlockList.vue'), meta: { title: '死锁分析' } },
-        { path: 'lock/deadlocks/:eventId', name: 'deadlock-detail', component: () => import('../views/lock/DeadlockDetail.vue'), meta: { title: '死锁详情' } },
-        { path: 'lock/blocking', name: 'blocking', component: () => import('../views/lock/Blocking.vue'), meta: { title: '阻塞分析' } },
-        { path: 'slowlog', name: 'slow-sql', component: () => import('../views/slowlog/SlowSql.vue'), meta: { title: '慢日志' } },
+        { path: 'overview', name: 'instance-overview', component: () => import('../views/instance/Overview.vue'), meta: { title: tr.navigation.overview } },
+        { path: 'instance', name: 'instance-list', component: () => import('../views/instance/List.vue'), meta: { title: tr.navigation.instances } },
+        { path: 'performance/insight', name: 'performance-insight', component: () => import('../views/performance/PerformanceInsight.vue'), meta: { title: tr.navigation.insight } },
+        { path: 'performance/missing-index', name: 'missing-index', component: () => import('../views/performance/MissingIndex.vue'), meta: { title: tr.navigation.missingIndexes } },
+        { path: 'performance/index-usage', name: 'index-usage', component: () => import('../views/performance/IndexUsage.vue'), meta: { title: tr.navigation.indexUsage } },
+        { path: 'performance/topsql', name: 'top-sql', component: () => import('../views/performance/TopSql.vue'), meta: { title: tr.navigation.topSql } },
+        { path: 'performance/metrics', name: 'metrics-trend', component: () => import('../views/performance/MetricsTrend.vue'), meta: { title: tr.navigation.trends } },
+        { path: 'lock/deadlocks', name: 'deadlock-list', component: () => import('../views/lock/DeadlockList.vue'), meta: { title: tr.navigation.deadlocks } },
+        { path: 'lock/deadlocks/:eventId', name: 'deadlock-detail', component: () => import('../views/lock/DeadlockDetail.vue'), meta: { title: tr.navigation.deadlockDetail } },
+        { path: 'lock/blocking', name: 'blocking', component: () => import('../views/lock/Blocking.vue'), meta: { title: tr.navigation.blocking } },
+        { path: 'slowlog', name: 'slow-sql', component: () => import('../views/slowlog/SlowSql.vue'), meta: { title: tr.navigation.slowSql } },
       ],
     },
     { path: '/:pathMatch(.*)*', redirect: '/' },

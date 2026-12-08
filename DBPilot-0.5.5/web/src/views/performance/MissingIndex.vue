@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../locales/tr'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import dayjs from 'dayjs'
@@ -16,7 +17,7 @@ import { CHART_COLORS } from '../../charts/echarts'
 import { useInstanceDatabases } from '../../composables/useInstanceDatabases'
 import { useCharts } from '../../composables/useChart'
 import { fitColumnWidth, MINUTE_COL_W } from '../../utils/fitColumnWidth'
-import { fmtTimeMinute } from '../../utils/format'
+import { fmtFixed, fmtNum, fmtPercent, fmtTimeMinute } from '../../utils/format'
 import { CAP, useEngineCaps } from '../../api/engine'
 
 // 实例来自顶栏全局上下文：首载/切换 → 重拉库列表 + 重查快照
@@ -117,13 +118,13 @@ function barOption(key: string) {
   let values: number[]
   if (key === 'trend') {
     // 同日多批次（凌晨 Job + 手动补采）时标签带时刻，否则只显示日期
-    const days = new Set(trendPoints.value.map(p => dayjs(p.snapshotTimeUtc).format('MM-DD')))
-    const fmt = days.size < trendPoints.value.length ? 'MM-DD HH:mm' : 'MM-DD'
+    const days = new Set(trendPoints.value.map(p => dayjs(p.snapshotTimeUtc).format(tr.date.short)))
+    const fmt = days.size < trendPoints.value.length ? tr.date.shortMinute : tr.date.short
     categories = trendPoints.value.map(p => dayjs(p.snapshotTimeUtc).format(fmt))
     values = trendPoints.value.map(p => p.count)
   }
   else if (key === 'seek') {
-    categories = ['近一天', '近一周', '近两周', '近一月', '更早']
+    categories = ['Son 24 saat', 'Son hafta', 'Son iki hafta', 'Son ay', 'Daha eski']
     values = seekData.value
   }
   else if (key === 'cost') {
@@ -181,7 +182,7 @@ async function recollect() {
   if (!instanceId.value && instanceId.value !== 0) return
   try {
     await recollectMissingIndexes(instanceId.value)
-    message.info('已触发采集，请耐心等待，勿重复点击；完成后「上次采集」时间会更新')
+    message.info('Toplama başlatıldı. İşlem tamamlandığında son toplama zamanı güncellenecek.')
   } catch {
     // 冷却拒绝：拦截器已弹错误提示
   }
@@ -190,9 +191,9 @@ async function recollect() {
 async function copySql(sql: string) {
   try {
     await navigator.clipboard.writeText(sql)
-    message.success('脚本已复制')
+    message.success('Betik kopyalandı.')
   } catch {
-    message.error('复制失败，请手动选择复制')
+    message.error('Kopyalama başarısız. Metni seçip elle kopyalayın.')
   }
 }
 
@@ -200,7 +201,7 @@ async function copySql(sql: string) {
 function exportAll() {
   if (!filteredItems.value.length) return
   const text = filteredItems.value
-    .map(i => `-- ${i.dbName} | 评分 ${i.score.toFixed(2)} | seeks ${i.userSeeks}\n${i.createIndexSql}`)
+    .map(i => `-- ${i.dbName} | Puan ${fmtFixed(i.score)} | Arama ${i.userSeeks}\n${i.createIndexSql}`)
     .join('\n\n')
   const useClause = dbName.value ? `USE [${dbName.value}];\nGO\n\n` : ''
   const blob = new Blob([`${useClause}${text}\n`], { type: 'text/plain;charset=utf-8' })
@@ -228,65 +229,65 @@ onMounted(async () => {
 <template>
   <div class="page">
     <!-- 引擎守卫：MySQL 实例无缺失索引数据源，整页空态不发请求 -->
-    <a-empty v-if="unsupported" description="该引擎不支持缺失索引诊断" style="padding: 48px 0" />
+    <a-empty v-if="unsupported" description="Bu motor eksik indeks teşhisini desteklemiyor." style="padding: 48px 0" />
     <a-card v-else>
       <!-- 工具栏：库 + 查询（实例在顶栏全局选择） -->
       <div class="toolbar" style="margin-bottom: 16px">
-        <span>数据库：</span>
+        <span>Veritabanı</span>
         <a-select
           v-model:value="dbName"
           style="width: 200px"
-          placeholder="选择数据库"
+          placeholder="Veritabanı seçin"
           :loading="dbLoading"
           :options="dbOptions"
           @change="loadSnapshot"
         />
-        <a-tooltip title="全部库视图下额外排除 master/model/msdb/tempdb 的建议（选具体库时无效）">
+        <a-tooltip title="Tüm veritabanları görünümünde master, model, msdb ve tempdb önerilerini hariç tutar.">
           <a-switch
             v-model:checked="excludeSystemDb"
-            checked-children="排除系统库"
-            un-checked-children="含系统库"
+            checked-children="Sistem veritabanlarını hariç tut"
+            un-checked-children="Sistem veritabanları dahil"
             :disabled="!!dbName"
             @change="loadSnapshot"
           />
         </a-tooltip>
-        <a-button :loading="loading" :disabled="!instanceId" @click="loadSnapshot">刷新</a-button>
-        <a-button type="primary" :loading="loading" :disabled="!instanceId" @click="recollect">重新采集</a-button>
-        <a-button :disabled="!filteredItems.length" @click="exportAll">导出脚本</a-button>
-        <a-checkbox v-model:checked="onlyNew">仅看近 7 天新增</a-checkbox>
+        <a-button :loading="loading" :disabled="!instanceId" @click="loadSnapshot">Yenile</a-button>
+        <a-button type="primary" :loading="loading" :disabled="!instanceId" @click="recollect">Yeniden topla</a-button>
+        <a-button :disabled="!filteredItems.length" @click="exportAll">Betikleri dışa aktar</a-button>
+        <a-checkbox v-model:checked="onlyNew">Yalnız son 7 günde eklenenler</a-checkbox>
         <span class="text-tertiary">
-          上次采集：{{ snapshotResult?.snapshotTimeUtc ? fmtTimeMinute(snapshotResult.snapshotTimeUtc) : '暂无快照（每日 03:10 采集）' }}
+          Son toplama: {{ snapshotResult?.snapshotTimeUtc ? fmtTimeMinute(snapshotResult.snapshotTimeUtc) : 'Anlık görüntü yok. Her gün 03.10’da toplanır.' }}
         </span>
       </div>
 
       <!-- 总览统计（对齐阿里云） -->
       <div v-if="overview" class="overview-grid">
-        <StatCard title="索引缺失总量" :value="overview.total" unit="条" />
-        <StatCard title="性能提升大于80%" :value="`${overview.highImpact} 条（${overview.highImpactPercent}%）`" />
-        <StatCard title="近一天访问" :value="`${overview.lastDayCount} 条（${overview.lastDayPercent}%）`" />
-        <StatCard title="近一周访问" :value="`${overview.lastWeekCount} 条（${overview.lastWeekPercent}%）`" />
-        <StatCard title="近一月访问" :value="`${overview.lastMonthCount} 条（${overview.lastMonthPercent}%）`" />
+        <StatCard title="Toplam eksik indeks" :value="overview.total" unit="kayıt" />
+        <StatCard title="Tahmini iyileşme > %80" :value="`${fmtNum(overview.highImpact)} öneri (${fmtPercent(overview.highImpactPercent, 0)})`" />
+        <StatCard title="Son 24 saatte erişilen" :value="`${fmtNum(overview.lastDayCount)} öneri (${fmtPercent(overview.lastDayPercent, 0)})`" />
+        <StatCard title="Son hafta erişilen" :value="`${fmtNum(overview.lastWeekCount)} öneri (${fmtPercent(overview.lastWeekPercent, 0)})`" />
+        <StatCard title="Son ay erişilen" :value="`${fmtNum(overview.lastMonthCount)} öneri (${fmtPercent(overview.lastMonthPercent, 0)})`" />
       </div>
 
       <!-- 四张分布图卡（对齐阿里云） -->
       <a-row v-if="overview" :gutter="12" style="margin-bottom: 16px">
         <a-col :span="6">
-          <a-card size="small" title="索引缺失变化趋势">
+          <a-card size="small" title="Eksik indeks trendi">
             <div :ref="bind('trend')" style="height: 160px"></div>
           </a-card>
         </a-col>
         <a-col :span="6">
-          <a-card size="small" title="用户最后查找时间">
+          <a-card size="small" title="Son kullanıcı araması">
             <div :ref="bind('seek')" style="height: 160px"></div>
           </a-card>
         </a-col>
         <a-col :span="6">
-          <a-card size="small" title="查询开销平均减少">
+          <a-card size="small" title="Ortalama sorgu maliyeti azalması">
             <div :ref="bind('cost')" style="height: 160px"></div>
           </a-card>
         </a-col>
         <a-col :span="6">
-          <a-card size="small" title="查询性能提升">
+          <a-card size="small" title="Tahmini performans artışı">
             <div :ref="bind('gain')" style="height: 160px"></div>
           </a-card>
         </a-col>
@@ -294,12 +295,12 @@ onMounted(async () => {
 
       <!-- 过滤条件 -->
       <div class="toolbar" style="margin-bottom: 12px">
-        <span class="text-tertiary">已过滤：</span>
-        <a-checkbox v-model:checked="filters.minTablePages">表 ≥ 100页</a-checkbox>
-        <a-checkbox v-model:checked="filters.minTableRows">表 ≥ 1000条</a-checkbox>
-        <a-checkbox v-model:checked="filters.minSeeks">索引 ≥ 100次查找</a-checkbox>
-        <a-checkbox v-model:checked="filters.minImpact">索引 ≥ 10%性能提升</a-checkbox>
-        <a-checkbox v-model:checked="filters.maxKeyColumns">剔除字段个数 ≥ 7</a-checkbox>
+        <span class="text-tertiary">Etkin filtreler:</span>
+        <a-checkbox v-model:checked="filters.minTablePages">Tablo ≥ 100 sayfa</a-checkbox>
+        <a-checkbox v-model:checked="filters.minTableRows">Tablo ≥ 1.000 satır</a-checkbox>
+        <a-checkbox v-model:checked="filters.minSeeks">İndeks ≥ 100 arama</a-checkbox>
+        <a-checkbox v-model:checked="filters.minImpact">İndeks ≥ %10 tahmini iyileşme</a-checkbox>
+        <a-checkbox v-model:checked="filters.maxKeyColumns">7 veya daha fazla sütunu hariç tut</a-checkbox>
       </div>
 
       <a-alert
@@ -307,42 +308,42 @@ onMounted(async () => {
         type="info"
         show-icon
         style="margin-bottom: 16px"
-        message="暂无快照数据：每日 03:10 自动采集，或点击「重新采集」立即执行"
+        message="Anlık görüntü yok. Her gün 03.10’da otomatik toplanır. Şimdi almak için Yeniden topla seçeneğini kullanın."
       />
 
       <a-table
         :data-source="filteredItems"
         :loading="loading"
         row-key="createIndexSql"
-        :pagination="{ current: page, pageSize: 20, showTotal: (t: number) => `共 ${t} 条` }"
-        :scroll="{ x: 488 + tableColW + eqColW + ineqColW + incColW + MINUTE_COL_W }"
+        :pagination="{ current: page, pageSize: 20, showTotal: (t: number) => `Toplam ${t} kayıt` }"
+        :scroll="{ x: 558 + tableColW + eqColW + ineqColW + incColW + MINUTE_COL_W }"
         size="small"
         @change="(p: any) => page = p.current"
       >
-        <a-table-column title="序号" :width="48" align="center">
+        <a-table-column title="Sıra" :width="48" align="center">
           <template #default="{ index }">{{ (page - 1) * 20 + index + 1 }}</template>
         </a-table-column>
-        <a-table-column title="评分" data-index="score" :width="85" :sorter="(a: any, b: any) => a.score - b.score" default-sort-order="descend">
+        <a-table-column title="Puan" data-index="score" :width="85" :sorter="(a: any, b: any) => a.score - b.score" default-sort-order="descend">
           <template #default="{ record }">
             <div class="numcell">
               <div class="numbar" :style="{ width: barWidth(record.score, maxScore) }"></div>
-              <span>{{ record.score.toFixed(2) }}</span>
+              <span>{{ fmtFixed(record.score) }}</span>
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="表" :width="tableColW">
-          <template #default="{ record }"><EllipsisText :text="`${record.dbName}.${record.tableName}`" viewer-title="表" mono /></template>
+        <a-table-column title="Tablo" :width="tableColW">
+          <template #default="{ record }"><EllipsisText :text="`${record.dbName}.${record.tableName}`" viewer-title="Tablo" mono /></template>
         </a-table-column>
-        <a-table-column title="等值列" :width="eqColW">
-          <template #default="{ record }"><EllipsisText :text="record.equalityColumns" viewer-title="等值列" mono /></template>
+        <a-table-column title="Eşitlik sütunları" :width="eqColW">
+          <template #default="{ record }"><EllipsisText :text="record.equalityColumns" viewer-title="Eşitlik sütunları" mono /></template>
         </a-table-column>
-        <a-table-column title="不等值列" :width="ineqColW">
-          <template #default="{ record }"><EllipsisText :text="record.inequalityColumns" viewer-title="不等值列" mono /></template>
+        <a-table-column title="Aralık sütunları" :width="ineqColW">
+          <template #default="{ record }"><EllipsisText :text="record.inequalityColumns" viewer-title="Aralık sütunları" mono /></template>
         </a-table-column>
-        <a-table-column title="包含列" :width="incColW">
-          <template #default="{ record }"><EllipsisText :text="record.includedColumns" viewer-title="包含列" mono /></template>
+        <a-table-column title="Dahil edilen sütunlar" :width="incColW">
+          <template #default="{ record }"><EllipsisText :text="record.includedColumns" viewer-title="Dahil edilen sütunlar" mono /></template>
         </a-table-column>
-        <a-table-column title="查找次数" data-index="userSeeks" :width="90" :sorter="(a: any, b: any) => a.userSeeks - b.userSeeks">
+        <a-table-column title="Arama sayısı" data-index="userSeeks" :width="90" :sorter="(a: any, b: any) => a.userSeeks - b.userSeeks">
           <template #default="{ record }">
             <div class="numcell">
               <div class="numbar" :style="{ width: barWidth(record.userSeeks, maxSeeks) }"></div>
@@ -350,27 +351,27 @@ onMounted(async () => {
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="提升%" data-index="avgUserImpact" :width="80" :sorter="(a: any, b: any) => a.avgUserImpact - b.avgUserImpact">
+        <a-table-column title="Tahmini artış" data-index="avgUserImpact" :width="110" :sorter="(a: any, b: any) => a.avgUserImpact - b.avgUserImpact">
           <template #default="{ record }">
             <div class="numcell">
               <div class="numbar" :style="{ width: barWidth(record.avgUserImpact, 100) }"></div>
-              <span>{{ record.avgUserImpact.toFixed(0) }}</span>
+              <span>{{ fmtPercent(record.avgUserImpact, 2) }}</span>
             </div>
           </template>
         </a-table-column>
-        <a-table-column title="最近查找" :width="MINUTE_COL_W">
+        <a-table-column title="Son arama" :width="MINUTE_COL_W">
           <template #default="{ record }">{{ fmtTimeMinute(record.lastUserSeek) }}</template>
         </a-table-column>
-        <a-table-column title="标注" :width="100">
+        <a-table-column title="Etiket" :width="100">
           <template #default="{ record }">
-            <a-tag v-if="record.isNew" color="blue">近 7 天新增</a-tag>
+            <a-tag v-if="record.isNew" color="blue">Yeni (7 gün)</a-tag>
             <span v-else>-</span>
           </template>
         </a-table-column>
-        <a-table-column title="操作" :width="85" fixed="right">
+        <a-table-column title="İşlemler" :width="125" fixed="right">
           <template #default="{ record }">
             <a-tooltip :title="record.createIndexSql">
-              <a @click="copySql(record.createIndexSql)">复制脚本</a>
+              <a @click="copySql(record.createIndexSql)">Betiği kopyala</a>
             </a-tooltip>
           </template>
         </a-table-column>

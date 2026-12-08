@@ -52,9 +52,9 @@ public class QueryPlanCollectService(IServiceProvider sp, AesGcmCrypto crypto, I
 
         var collected = new ConcurrentBag<(DbpilotInstance Entity, List<QueryPlanRawRow> Rows)>();
 
-        await CollectRunner.ForEachEnabledAsync(entities, states, options, "计划快照采集", ct, async (e, token) =>
+        await CollectRunner.ForEachEnabledAsync(entities, states, options, "plan anlık görüntüsü toplama", ct, async (e, token) =>
         {
-            var state = states.Of(e.Id, "计划快照采集");
+            var state = states.Of(e.Id, "plan anlık görüntüsü toplama");
             var cfg = InstanceConfigResolver.ToConfig(crypto, e);
             var rows = await provider.GetQueryPlanStatsAsync(cfg, filter, token);
             state.OnSuccess();
@@ -63,7 +63,7 @@ public class QueryPlanCollectService(IServiceProvider sp, AesGcmCrypto crypto, I
         });
 
         // 平台库写串行：种子/变更检测 + XML 抓取 + 落库
-        await CollectRunner.PersistAsync("计划快照落库失败", async () =>
+        await CollectRunner.PersistAsync("Plan anlık görüntüsü kaydedilemedi.", async () =>
         {
             foreach (var (entity, rows) in collected)
                 await PersistAsync(db, entity, rows);
@@ -137,7 +137,7 @@ public class QueryPlanCollectService(IServiceProvider sp, AesGcmCrypto crypto, I
                 await db.InsertRangeAsync(events.Skip(i).Take(BatchSize).ToList());
 
             if (inserts.Count > 0 || events.Count > 0)
-                Log.Information("实例 {Id} 计划快照：新增 {Inserts} 个计划、{Events} 条变更事件、刷新 {Updates} 行",
+                Log.Information("{Id} örneğinde {Inserts} yeni plan ve {Events} değişiklik kaydedildi. {Updates} satır yenilendi.",
                     entity.Id, inserts.Count, events.Count, updates.Count);
 
             db.Session.CommitTransaction();

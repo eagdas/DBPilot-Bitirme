@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../locales/tr'
 import { computed, onMounted, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import { getMetricsTrend, type MetricsTrend } from '../../api/metrics'
@@ -25,14 +26,14 @@ const {
 } = useTimeRange({
   defaultKey: '1h',
   presets: [
-    { value: '5m', label: '最近 5 分钟', minutes: 5 },
-    { value: '30m', label: '最近 30 分钟', minutes: 30 },
-    { value: '1h', label: '最近 1 小时', minutes: 60 },
-    { value: '6h', label: '最近 6 小时', minutes: 360 },
-    { value: '24h', label: '最近 24 小时', minutes: 1440 },
-    { value: '3d', label: '最近 3 天', minutes: 4320 },
-    { value: '7d', label: '最近 7 天', minutes: 10080 },
-    { value: '30d', label: '最近 30 天', minutes: 43200 },
+    { value: '5m', label: 'Son 5 dakika', minutes: 5 },
+    { value: '30m', label: 'Son 30 dakika', minutes: 30 },
+    { value: '1h', label: 'Son 1 saat', minutes: 60 },
+    { value: '6h', label: 'Son 6 saat', minutes: 360 },
+    { value: '24h', label: 'Son 24 saat', minutes: 1440 },
+    { value: '3d', label: 'Son 3 gün', minutes: 4320 },
+    { value: '7d', label: 'Son 7 gün', minutes: 10080 },
+    { value: '30d', label: 'Son 30 gün', minutes: 43200 },
   ],
   onApply: () => search(),
 })
@@ -40,10 +41,10 @@ const {
 /** 粒度：auto = 服务端按跨度自适应（≥7 天→5min、≥3 天→2min、≥12h→60s、≥2h→30s、其余→10s） */
 const granularity = ref<'auto' | number>('auto')
 const granularityOptions = [
-  { value: 'auto', label: '自动' },
-  { value: 10, label: '10 秒' },
-  { value: 30, label: '30 秒' },
-  { value: 60, label: '1 分钟' },
+  { value: 'auto', label: 'Otomatik' },
+  { value: 10, label: '10 sn' },
+  { value: 30, label: '30 sn' },
+  { value: 60, label: '1 dk' },
 ]
 
 const metricsExpanded = ref(true)
@@ -56,13 +57,13 @@ interface MetricCard { key: string; title: string; max?: number; lines: MetricLi
 
 const allCards: MetricCard[] = [
   {
-    key: 'cpu', title: 'CPU 利用率（%）', max: 100, capKey: CAP.osCpuMem, lines: [
-      { field: 'cpuUsagePct', name: 'CPU 利用率', color: CHART_COLORS.cyan },
+    key: 'cpu', title: 'CPU kullanımı (%)', max: 100, capKey: CAP.osCpuMem, lines: [
+      { field: 'cpuUsagePct', name: 'CPU kullanımı', color: CHART_COLORS.cyan },
     ],
   },
   {
-    key: 'mem', title: '内存利用率（%）', max: 100, capKey: CAP.osCpuMem, lines: [
-      { field: 'memUsagePct', name: '内存利用率', color: CHART_COLORS.purple },
+    key: 'mem', title: 'Bellek kullanımı (%)', max: 100, capKey: CAP.osCpuMem, lines: [
+      { field: 'memUsagePct', name: 'Bellek kullanımı', color: CHART_COLORS.purple },
     ],
   },
   {
@@ -72,47 +73,47 @@ const allCards: MetricCard[] = [
     ],
   },
   {
-    key: 'iops', title: 'IOPS（读 / 写）', lines: [
-      { field: 'iopsRead', name: '读 IOPS', color: CHART_COLORS.cyan },
-      { field: 'iopsWrite', name: '写 IOPS', color: CHART_COLORS.purple },
+    key: 'iops', title: 'IOPS (okuma / yazma)', lines: [
+      { field: 'iopsRead', name: 'Okuma IOPS', color: CHART_COLORS.cyan },
+      { field: 'iopsWrite', name: 'Yazma IOPS', color: CHART_COLORS.purple },
     ],
   },
   {
-    key: 'mbps', title: '磁盘吞吐 MB/s（读 / 写）', lines: [
-      { field: 'mbpsRead', name: '读吞吐', color: CHART_COLORS.success },
-      { field: 'mbpsWrite', name: '写吞吐', color: CHART_COLORS.warning },
+    key: 'mbps', title: 'Disk aktarım hızı (MB/sn)', lines: [
+      { field: 'mbpsRead', name: 'Okuma hızı', color: CHART_COLORS.success },
+      { field: 'mbpsWrite', name: 'Yazma hızı', color: CHART_COLORS.warning },
     ],
   },
   {
-    key: 'conn', title: '连接数 / 阻塞进程', lines: [
-      { field: 'userConnections', name: '连接数', color: CHART_COLORS.primary },
-      { field: 'blockedProcesses', name: '阻塞进程', color: CHART_COLORS.danger, capKey: CAP.blockedProcesses },
+    key: 'conn', title: 'Bağlantılar ve engellenen işlemler', lines: [
+      { field: 'userConnections', name: 'Bağlantı sayısı', color: CHART_COLORS.primary },
+      { field: 'blockedProcesses', name: 'Engellenen işlem', color: CHART_COLORS.danger, capKey: CAP.blockedProcesses },
     ],
   },
   {
-    key: 'ple', title: 'PLE 页平均生存期（秒）', capKey: CAP.ple, lines: [
+    key: 'ple', title: 'Ortalama sayfa ömrü (PLE, sn)', capKey: CAP.ple, lines: [
       { field: 'ple', name: 'PLE', color: CHART_COLORS.purple },
     ],
   },
   {
-    key: 'hit', title: '缓存命中率（%）', max: 100, lines: [
-      { field: 'bufferCacheHitRatioPct', name: 'Buffer 命中率', color: CHART_COLORS.cyan },
+    key: 'hit', title: 'Önbellek isabet oranı (%)', max: 100, lines: [
+      { field: 'bufferCacheHitRatioPct', name: 'Tampon isabet oranı', color: CHART_COLORS.cyan },
     ],
   },
   {
-    key: 'compile', title: '编译 / 重编译（次/秒）', capKey: CAP.compileStats, lines: [
-      { field: 'compilationsPerSec', name: '编译', color: CHART_COLORS.primary },
-      { field: 'recompilationsPerSec', name: '重编译', color: CHART_COLORS.warning },
+    key: 'compile', title: 'Derleme / yeniden derleme (adet/sn)', capKey: CAP.compileStats, lines: [
+      { field: 'compilationsPerSec', name: 'Derleme', color: CHART_COLORS.primary },
+      { field: 'recompilationsPerSec', name: 'Yeniden derleme', color: CHART_COLORS.warning },
     ],
   },
   {
-    key: 'deadlock', title: '死锁（次/秒）', lines: [
-      { field: 'deadlocksPerSec', name: '死锁', color: CHART_COLORS.danger },
+    key: 'deadlock', title: 'Kilitlenme (olay/sn)', lines: [
+      { field: 'deadlocksPerSec', name: 'Kilitlenme', color: CHART_COLORS.danger },
     ],
   },
   {
-    key: 'lock-timeout', title: '锁超时（次/秒）', lines: [
-      { field: 'lockTimeoutsPerSec', name: '锁超时', color: CHART_COLORS.warning },
+    key: 'lock-timeout', title: 'Kilit zaman aşımı (adet/sn)', lines: [
+      { field: 'lockTimeoutsPerSec', name: 'Kilit zaman aşımı', color: CHART_COLORS.warning },
     ],
   },
 ]
@@ -131,7 +132,7 @@ const hiddenNote = computed(() => allCards.some(c =>
 
 /** X 轴标签：跨度超 1 天（或桶 ≥1 小时）带日期；10/30s 桶带秒；否则仅时分 */
 function xFormat(bucketSeconds: number, times: string[]) {
-  if (bucketSeconds >= 3600 || times.length * bucketSeconds > 86400) return 'MM-DD HH:mm'
+  if (bucketSeconds >= 3600 || times.length * bucketSeconds > 86400) return tr.date.shortMinute
   return bucketSeconds <= 30 ? 'HH:mm:ss' : 'HH:mm'
 }
 
@@ -157,7 +158,7 @@ const EVENT_COLORS = {
 } as const
 /** 事件线型：颜色之外再加一层形状区分（色弱也可辨） */
 const EVENT_LINE_TYPES = { deadlock: 'dashed', slowsql: 'dotted', plan: 'dashed' } as const
-const EVENT_LABELS = { deadlock: '死锁', slowsql: '慢SQL', plan: '计划变更' } as const
+const EVENT_LABELS = { deadlock: 'Kilitlenme', slowsql: 'Yavaş sorgu', plan: 'Plan değişikliği' } as const
 type EventKind = keyof typeof EVENT_COLORS
 
 const showEvents = ref(false)
@@ -210,13 +211,13 @@ function eventTooltip(params: unknown, buckets: Map<number, { kind: EventKind; t
   let html = `${p0.axisValueLabel ?? p0.name ?? ''}<br/>`
   for (const p of list) {
     if (p.value == null) continue
-    html += `${p.marker ?? ''} ${p.seriesName}：${fmtNum(p.value, 2)}<br/>`
+    html += `${p.marker ?? ''} ${p.seriesName}: ${fmtNum(p.value, 2)}<br/>`
   }
   const evs = buckets.get(p0.dataIndex ?? -1)
   if (evs?.length) {
     const rows = evs.slice(0, 5).map(e =>
-      `<div style="color:${EVENT_COLORS[e.kind]}">▸ ${EVENT_LABELS[e.kind]} ${dayjs(e.time).format('MM-DD HH:mm:ss')}</div>`).join('')
-    const more = evs.length > 5 ? `<div>…等 ${evs.length} 个事件</div>` : ''
+      `<div style="color:${EVENT_COLORS[e.kind]}">▸ ${EVENT_LABELS[e.kind]} ${dayjs(e.time).format(tr.date.shortSecond)}</div>`).join('')
+    const more = evs.length > 5 ? `<div>… ve ${evs.length} olay daha</div>` : ''
     html += `<div style="border-top:1px solid ${palette.border.split};margin-top:4px;padding-top:2px">${rows}${more}</div>`
   }
   return html
@@ -321,31 +322,31 @@ onMounted(init)
     <a-card>
       <!-- 实例在顶栏全局选择，页内不再重复 -->
       <div class="toolbar" style="margin-bottom: 16px">
-        <span>时间：</span>
+        <span>Zaman</span>
         <a-select :value="rangeKey" style="width: 150px" :options="rangeOptions" @change="onPresetChange" />
         <a-range-picker
           v-model:value="customRange"
           show-time
-          format="YYYY-MM-DD HH:mm"
-          :placeholder="['开始时间', '结束时间']"
+          :format="tr.date.minute"
+          :placeholder="['Başlangıç', 'Bitiş']"
           :disabled-date="disabledDate"
           @change="onCustomChange"
         />
-        <span>粒度：</span>
+        <span>Örnekleme aralığı</span>
         <a-select v-model:value="granularity" style="width: 100px" :options="granularityOptions" @change="search" />
-        <a-button type="primary" :loading="loading" @click="search">刷新</a-button>
-        <a-tooltip title="竖线标注事件时刻（各取窗口内前 100 条）：红虚线=死锁 金黄点线=慢SQL 青虚线=计划变更；悬停图中事件列可看类型与时刻">
-          <a-checkbox v-model:checked="showEvents">叠加事件</a-checkbox>
+        <a-button type="primary" :loading="loading" @click="search">Yenile</a-button>
+        <a-tooltip title="Dikey çizgiler seçili aralıktaki ilk 100 olayı gösterir. Kırmızı kesik çizgi kilitlenmeyi, sarı noktalı çizgi yavaş sorguyu, turkuaz kesik çizgi plan değişikliğini gösterir. Türü ve zamanı görmek için çizginin üzerine gelin.">
+          <a-checkbox v-model:checked="showEvents">Olayları grafikte göster</a-checkbox>
         </a-tooltip>
-        <span v-if="lastDataTime" class="toolbar-right text-tertiary">数据截至 {{ fmtTime(lastDataTime) }}</span>
+        <span v-if="lastDataTime" class="toolbar-right text-tertiary">Son ölçüm {{ fmtTime(lastDataTime) }}</span>
       </div>
 
       <!-- 可折叠"基础指标"分组头（灰底圆角，点击收起/展开） -->
       <div class="group-header" @click="metricsExpanded = !metricsExpanded">
         <span class="toggle-arrow" :class="{ collapsed: !metricsExpanded }"></span>
-        <span>基础指标</span>
+        <span>Temel metrikler</span>
         <span v-if="hiddenNote" class="text-tertiary" style="font-weight: 400; margin-left: 8px">
-          该引擎无 OS 级 CPU/内存、PLE、编译计数等部分对等数据源，对应卡片/曲线已隐藏
+          Bu motor işletim sistemi CPU ve bellek kullanımı, PLE ve derleme sayısı gibi bazı metrikleri sağlamıyor. İlgili grafikler gizlendi.
         </span>
       </div>
 
@@ -359,7 +360,7 @@ onMounted(init)
 
       <a-empty
         v-if="!loading && instanceId !== undefined && (trend?.times.length ?? 0) === 0"
-        description="所选时间范围内暂无采样数据"
+        description="Seçili zaman aralığında ölçüm yok."
         style="padding: 32px 0"
       />
     </a-card>

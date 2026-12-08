@@ -28,7 +28,7 @@ public static class AuthMiddlewareExtensions
                 {
                     ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
                     ctx.Response.ContentType = "application/json; charset=utf-8";
-                    await ctx.Response.WriteAsync(ApiResponse.Fail("未登录或会话已过期", 401).ToJson());
+                    await ctx.Response.WriteAsync(ApiResponse.Fail("Oturum açın veya süresi dolan oturumunuzu yenileyin.", 401).ToJson());
                     return;
                 }
 

@@ -95,7 +95,7 @@ public class BlockTreeBuilderTests
 
         var root = Assert.Single(o.Trees);
         Assert.Equal(58, root.SessionId);
-        Assert.Equal("已结束", root.Status);
+        Assert.Equal("Sona erdi", root.Status);
     }
 
     [Fact]

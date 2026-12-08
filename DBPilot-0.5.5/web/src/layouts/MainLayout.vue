@@ -17,6 +17,7 @@ import {
   RadarChartOutlined,
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '../stores/auth'
+import { tr } from '../locales/tr'
 import { useTabsStore } from '../stores/tabs'
 import { useInstanceContext } from '../stores/instanceContext'
 import { CAP, useEngineCaps } from '../api/engine'
@@ -48,7 +49,7 @@ const hovering = ref(false)
 watch(
   () => route.fullPath,
   (path) => {
-    tabs.add(path, (route.meta.title as string) || '页面')
+    tabs.add(path, (route.meta.title as string) || 'Sayfa')
   },
   { immediate: true },
 )
@@ -63,25 +64,25 @@ async function onLogout() {
 // 下阶段实现的项在 menu 配置中标记 disabled: true 置灰展示。
 const allMenuGroups = [
   {
-    title: '性能优化',
+    title: 'Performans',
     items: [
-      { key: '/performance/metrics', label: '性能趋势', icon: markRaw(LineChartOutlined), disabled: false },
-      { key: '/performance/insight', label: '性能洞察', icon: markRaw(RadarChartOutlined), disabled: false },
-      { key: '/performance/missing-index', label: '缺失索引', icon: markRaw(FileSearchOutlined), disabled: false },
-      { key: '/performance/index-usage', label: '索引使用', icon: markRaw(BarChartOutlined), disabled: false },
-      { key: '/performance/topsql', label: 'Top SQL', icon: markRaw(OrderedListOutlined), disabled: false },
+      { key: '/performance/metrics', label: tr.navigation.trends, icon: markRaw(LineChartOutlined), disabled: false },
+      { key: '/performance/insight', label: tr.navigation.insight, icon: markRaw(RadarChartOutlined), disabled: false },
+      { key: '/performance/missing-index', label: tr.navigation.missingIndexes, icon: markRaw(FileSearchOutlined), disabled: false },
+      { key: '/performance/index-usage', label: tr.navigation.indexUsage, icon: markRaw(BarChartOutlined), disabled: false },
+      { key: '/performance/topsql', label: tr.navigation.topSqlMenu, icon: markRaw(OrderedListOutlined), disabled: false },
     ],
   },
   {
-    title: '锁优化',
+    title: 'Kilit analizi',
     items: [
-      { key: '/lock/deadlocks', label: '死锁分析', icon: markRaw(ApiOutlined), disabled: false },
-      { key: '/lock/blocking', label: '阻塞分析', icon: markRaw(LockOutlined), disabled: false },
+      { key: '/lock/deadlocks', label: tr.navigation.deadlocks, icon: markRaw(ApiOutlined), disabled: false },
+      { key: '/lock/blocking', label: tr.navigation.blocking, icon: markRaw(LockOutlined), disabled: false },
     ],
   },
   {
-    title: '请求分析',
-    items: [{ key: '/slowlog', label: '慢日志', icon: markRaw(ClockCircleOutlined), disabled: false }],
+    title: 'Sorgu analizi',
+    items: [{ key: '/slowlog', label: tr.navigation.slowSql, icon: markRaw(ClockCircleOutlined), disabled: false }],
   },
 ]
 
@@ -164,11 +165,11 @@ const onTabEdit: TabsProps['onEdit'] = (key, action) => {
              不加 title——迷你态一悬停就浮层显名，原生提示只会在浮层里冗余弹出 -->
         <a-menu-item key="/overview">
           <OverviewIcon />
-          <span class="mi-label">实例概览</span>
+          <span class="mi-label">{{ tr.navigation.overview }}</span>
         </a-menu-item>
         <a-menu-item key="/instance">
           <HomeIcon />
-          <span class="mi-label">实例管理</span>
+          <span class="mi-label">{{ tr.navigation.instances }}</span>
         </a-menu-item>
         <a-menu-item-group v-for="g in menuGroups" :key="g.title" :title="g.title">
           <a-menu-item
@@ -187,11 +188,11 @@ const onTabEdit: TabsProps['onEdit'] = (key, action) => {
     <a-layout :class="{ 'sider-ghost': collapsed && hovering }">
       <a-layout-header class="header">
         <div class="header-left">
-          <button class="fold-btn" :title="collapsed ? '展开侧栏' : '折叠侧栏'" @click="collapsed = !collapsed">
+          <button class="fold-btn" :title="collapsed ? 'Kenar çubuğunu genişlet' : 'Kenar çubuğunu daralt'" @click="collapsed = !collapsed">
             <MenuUnfoldOutlined v-if="collapsed" />
             <MenuFoldOutlined v-else />
           </button>
-          <span class="title">DBPilot 数据库自治诊断平台</span>
+          <span class="title">DBPilot Veritabanı Teşhis Platformu</span>
         </div>
         <div class="header-right">
           <!-- 全局实例上下文：选一次全站生效（页面内不再重复选择；切换当前页自动重查） -->
@@ -206,7 +207,7 @@ const onTabEdit: TabsProps['onEdit'] = (key, action) => {
           </a-config-provider>
           <span class="avatar">{{ (auth.username ?? '?').slice(0, 1).toUpperCase() }}</span>
           <span class="username">{{ auth.username }}</span>
-          <a-button type="link" size="small" @click="onLogout">退出</a-button>
+          <a-button type="link" size="small" @click="onLogout">Çıkış yap</a-button>
         </div>
       </a-layout-header>
       <!-- 标签条改浅色：与内容区同属浅色工作台口径，不再嵌套暗色 provider -->
@@ -235,6 +236,7 @@ const onTabEdit: TabsProps['onEdit'] = (key, action) => {
 
 <style scoped>
 .layout {
+  --sider-expanded-width: 232px;
   height: 100%;
   position: relative;
 }
@@ -245,7 +247,7 @@ const onTabEdit: TabsProps['onEdit'] = (key, action) => {
 }
 
 .sider {
-  width: 148px;
+  width: var(--sider-expanded-width);
   flex-shrink: 0;
   transition: width 0.2s;
   background: var(--chrome-bg);
@@ -266,7 +268,7 @@ const onTabEdit: TabsProps['onEdit'] = (key, action) => {
   bottom: 0;
   left: 0;
   z-index: 100;
-  width: 148px;
+  width: var(--sider-expanded-width);
   transition: width 0.2s;
   overflow: visible;
   box-shadow: 4px 0 16px rgba(0, 0, 0, 0.35);

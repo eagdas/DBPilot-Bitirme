@@ -20,7 +20,7 @@ public partial class SqliteSchemaInitializer(string connectionString, ILogger? l
         // createDatabaseIfMissing 对 SQLite 无意义（打开连接即建库文件），参数保留对齐接口形态
 
         var batches = SplitBatches(ReadEmbeddedSchema());
-        logger?.LogInformation("平台库结构初始化（sqlite）：共 {Count} 个批次", batches.Length);
+        logger?.LogInformation("SQLite platform şeması başlatılıyor ({Count} grup).", batches.Length);
 
         using var conn = DBPilotSqliteContext.CreateConfiguredConnection(connectionString);
         foreach (var batch in batches)
@@ -34,7 +34,7 @@ public partial class SqliteSchemaInitializer(string connectionString, ILogger? l
             "CREATE TABLE IF NOT EXISTS dbpilot_schema_version (version TEXT NOT NULL PRIMARY KEY, applied_at TEXT NOT NULL DEFAULT (datetime('now')))",
             ex => ex is SqliteException e && e.Message.Contains("duplicate column name"),   // SQLite 无列守卫：重复列=已应用
             logger);
-        logger?.LogInformation("平台库结构初始化完成");
+        logger?.LogInformation("Platform veritabanı şeması hazır.");
     }
 
 
@@ -58,7 +58,7 @@ public partial class SqliteSchemaInitializer(string connectionString, ILogger? l
     public static string ReadEmbeddedSchema()
     {
         using var stream = typeof(SqliteSchemaInitializer).Assembly.GetManifestResourceStream(SchemaResourceName)
-            ?? throw new InvalidOperationException($"未找到内嵌资源 {SchemaResourceName}");
+            ?? throw new InvalidOperationException($"Gömülü kaynak bulunamadı: {SchemaResourceName}");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

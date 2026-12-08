@@ -16,7 +16,7 @@ public class DbpilotInaccessibleDbsException : Exception
     /// VIEW DATABASE STATE（元数据/碎片查询被拒）——两条修复脚本一并给出。</summary>
     public static DbpilotInaccessibleDbsException Create(string label, IReadOnlyList<string> skipped)
         => new(
-            $"{label}采集：目标库全部不可访问（{string.Join("、", skipped).Sub(300)}）。"
-            + "账号无这些库的用户映射或库内权限不足，请在各库执行：USE [库名]; CREATE USER [账号] FOR LOGIN [账号]; "
-            + "GRANT VIEW DEFINITION TO [账号]; GRANT VIEW DATABASE STATE TO [账号];");
+            $"{label} toplama: Hedef veritabanlarının hiçbirine erişilemiyor ({string.Join("、", skipped).Sub(300)}）。"
+            + "Hesap bu veritabanlarına eşlenmemiş veya yetkisi eksik. Her hedef veritabanında: USE [veritabanı]; CREATE USER [hesap] FOR LOGIN [hesap]; "
+            + "GRANT VIEW DEFINITION TO [hesap]; GRANT VIEW DATABASE STATE TO [hesap];");
 }

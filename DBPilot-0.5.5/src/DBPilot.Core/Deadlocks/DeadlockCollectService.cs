@@ -31,9 +31,9 @@ public class DeadlockCollectService(IServiceProvider sp, AesGcmCrypto crypto, ID
         // 并行段前的旧游标快照（落库失败回退用，at-least-once）
         var oldCursors = entities.ToDictionary(e => e.Id, e => cursors.DeadlockOf(e.Id));
 
-        await CollectRunner.ForEachEnabledAsync(entities, states, options, "死锁采集", ct, async (e, token) =>
+        await CollectRunner.ForEachEnabledAsync(entities, states, options, "kilitlenme izleme", ct, async (e, token) =>
         {
-            var state = states.Of(e.Id, "死锁采集");
+            var state = states.Of(e.Id, "kilitlenme izleme");
             var cfg = InstanceConfigResolver.ToConfig(crypto, e);
             var read = await provider.ReadDeadlockEventsAsync(cfg, cursors.DeadlockOf(e.Id), token);
             state.OnSuccess();
@@ -47,7 +47,7 @@ public class DeadlockCollectService(IServiceProvider sp, AesGcmCrypto crypto, ID
         });
 
         // 平台库写串行；落库失败回退游标（下轮全量重扫该窗口，±3ms 指纹判重保证幂等）
-        var persisted = await CollectRunner.PersistAsync("死锁事件落库失败", () => PersistAsync(db, parsed.ToList()));
+        var persisted = await CollectRunner.PersistAsync("Kilitlenme olayı kaydedilemedi.", () => PersistAsync(db, parsed.ToList()));
         if (!persisted)
             foreach (var id in parsed.Select(x => x.InstanceId).Distinct())
                 cursors.SetDeadlock(id, oldCursors.GetValueOrDefault(id));

@@ -16,7 +16,7 @@ public static class McpExtension
 
         if (string.IsNullOrWhiteSpace(options.ApiKey))
         {
-            Log.Information("MCP 出口模块未配置 ApiKey（DBPilot:Mcp:ApiKey 为空），跳过注册——安全默认关");
+            Log.Information("DBPilot:Mcp:ApiKey boş olduğu için MCP ucu kapalı.");
             return builder;
         }
 
@@ -28,7 +28,7 @@ public static class McpExtension
             .WithHttpTransport()
             .WithToolsFromAssembly(typeof(DiagnosticTools).Assembly);
 
-        Log.Information("MCP 出口已注册：路由 /mcp，认证 X-Api-Key");
+        Log.Information("MCP ucu /mcp adresinde X-Api-Key kimlik doğrulamasıyla kaydedildi.");
         return builder;
     }
 

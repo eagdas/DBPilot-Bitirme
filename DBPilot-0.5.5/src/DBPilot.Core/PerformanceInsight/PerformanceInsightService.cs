@@ -149,7 +149,7 @@ public class PerformanceInsightService(IServiceProvider sp, SampleBufferRegistry
     {
         var to = end ?? DateTime.UtcNow;
         var from = start ?? to.AddMinutes(-15);
-        if (from >= to) return new("start 必须早于 end", [], [], "10s");
+        if (from >= to) return new("Başlangıç zamanı bitişten önce olmalıdır.", [], [], "10s");
 
         var buffer = registry.Of(instanceId);
         var useBuffer = (to - from).TotalMinutes < RealtimeMinutes
@@ -185,7 +185,7 @@ public class PerformanceInsightService(IServiceProvider sp, SampleBufferRegistry
 
         var to = end ?? DateTime.UtcNow;
         var from = start ?? to.AddHours(-24);
-        if (from >= to) return ("start 必须早于 end", []);
+        if (from >= to) return ("Başlangıç zamanı bitişten önce olmalıdır.", []);
 
         var list = await db.Query<DbpilotActiveRequestSample>()
             .Where(x => x.InstanceId == instanceId && x.MinuteTime >= from && x.MinuteTime < to)

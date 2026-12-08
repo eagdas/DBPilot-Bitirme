@@ -59,7 +59,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
             return null;
 
         var wait = Math.Ceiling((RecollectCooldown - (DateTime.UtcNow - last)).TotalMinutes);
-        return $"采集过于频繁，请约 {wait} 分钟后再试";
+        return $"Sık toplama isteği. Yaklaşık {wait} dakika sonra tekrar deneyin.";
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
     /// → 原始建议行追加落库；同实例整批统一 snapshot_time。
     /// </summary>
     public Task CollectMissingSnapshotsAsync(CancellationToken ct = default)
-        => CollectAllInstancesAsync("缺失索引快照", CollectInstanceAsync, ct);
+        => CollectAllInstancesAsync("eksik indeks anlık görüntüsü", CollectInstanceAsync, ct);
 
     /// <summary>手动重新采集触发闸门（页面按钮 → Controller 触发 Job 前调用）：
     /// 校验实例存在 + 冷却检查 + 立即占用冷却窗口（防连点双触发）；实际采集由 IndexSnapshotJob 异步执行，
@@ -92,7 +92,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
         var entity = await db.Query<DbpilotInstance>().Where(x => x.Id == instanceId).FirstOrDefaultAsync();
         if (entity is null)
         {
-            Log.Warning("手动索引采集：实例 {Id} 不存在，跳过", instanceId);
+            Log.Warning("Elle indeks toplama atlandı. {Id} örneği bulunamadı.", instanceId);
             return;
         }
 
@@ -100,15 +100,15 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
         {
             if (kind == "usage") await CollectUsageInstanceAsync(entity);
             else await CollectInstanceAsync(entity);
-            Log.Information("实例 {Id}（{Name}）手动{Kind}采集完成", entity.Id, entity.Name, kind == "usage" ? "使用率" : "缺失索引");
+            Log.Information("{Id} ({Name}) örneğinde {Kind} verisi elle toplandı.", entity.Id, entity.Name, kind == "usage" ? "kullanım" : "eksik indeksler");
         }
         catch (DbpilotUnsupportedException ex)
         {
-            Log.Debug("实例 {Id}（{Name}）手动索引采集跳过：{Reason}", entity.Id, entity.Name, ex.Message);
+            Log.Debug("{Id} ({Name}) örneğinde indeks toplama atlandı: {Reason}", entity.Id, entity.Name, ex.Message);
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "实例 {Id}（{Name}）手动索引采集失败", entity.Id, entity.Name);
+            Log.Error(ex, "{Id} ({Name}) örneğinde elle indeks toplama başarısız oldu.", entity.Id, entity.Name);
         }
     }
 
@@ -129,11 +129,11 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
             }
             catch (DbpilotUnsupportedException ex)
             {
-                Log.Debug("实例 {Id}（{Name}）{Label}跳过：{Reason}", e.Id, e.Name, label, ex.Message);
+                Log.Debug("{Id} ({Name}) örneğinde {Label} atlandı: {Reason}", e.Id, e.Name, label, ex.Message);
             }
             catch (Exception ex)
             {
-                Log.Error(ex, "实例 {Id}（{Name}）{Label}采集失败", e.Id, e.Name, label);
+                Log.Error(ex, "{Id} ({Name}) örneğinde {Label} toplama başarısız oldu.", e.Id, e.Name, label);
             }
         }
     }
@@ -201,7 +201,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
             {
                 // 不可访问的库跳过，不影响其他库（Warning 留痕：权限缺失时页面只剩空批次，
                 // 无日志则表现为"静默没数据"——实测 RDS 账号无库内用户映射即落入此分支）
-                Log.Warning(ex, "实例 {Id} 缺失索引采集跳过库 {Db}", e.Id, dbName);
+                Log.Warning(ex, "{Id} örneğinde eksik indeks toplama sırasında {Db} atlandı.", e.Id, dbName);
                 skipped.Add(dbName);
             }
         }
@@ -209,7 +209,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
         // 全部目标库被跳过 = 假成功陷阱（落空批次标记行会掩盖"一个库都没采到"）：
         // 不落库直接抛错——Job 路径记 Error，手动采集路径文案直达页面
         if (targets.Count > 0 && skipped.Count == targets.Count)
-            throw DbpilotInaccessibleDbsException.Create("缺失索引", skipped);
+            throw DbpilotInaccessibleDbsException.Create("eksik indeksler", skipped);
 
         // 空批次标记行（本批 DMV 0 条建议时推进批次时间）+ 分批落库 + 冷却刷新
         await PersistSnapshotsAsync(db, e.Id, rows, snapTime, LastCollectUtc,
@@ -225,7 +225,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
                 CreateIndexSql = EmptyBatchMarker,
                 SnapshotTime = snapTime,
             },
-            "实例 {Id} 缺失索引快照落库 {Count} 条（过滤已建索引残留 {Filtered} 条，{Time:u}）",
+            "{Id} örneğinde {Count} eksik indeks kaydedildi. Mevcut indekslerle örtüşen {Filtered} öneri süzüldü ({Time:u}).",
             e.Id, rows.Count, filteredStale, snapTime);
     }
 
@@ -248,7 +248,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
         }
         catch (Exception ex)
         {
-            return ServiceResult<MissingIndexSnapshotResult>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<MissingIndexSnapshotResult>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
 
         // db 过滤保留空批次标记行（否则按库过滤后"最新批次"退回旧数据）
@@ -330,7 +330,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
         }
         catch (Exception ex)
         {
-            return ServiceResult<List<MissingIndexTrendPoint>>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<List<MissingIndexTrendPoint>>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
 
         // db 过滤保留空批次标记行（空批次要显示 0 值趋势点）
@@ -369,7 +369,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
     /// 查 DMV 使用率（IsUnused 固化落库）+ LIMITED 碎片逐表扫描并入同一快照行；同实例整批统一 snapshot_time。
     /// </summary>
     public Task CollectUsageSnapshotsAsync(CancellationToken ct = default)
-        => CollectAllInstancesAsync("索引使用率快照", CollectUsageInstanceAsync, ct);
+        => CollectAllInstancesAsync("indeks kullanım anlık görüntüsü", CollectUsageInstanceAsync, ct);
 
     /// <summary>
     /// 单实例使用率采集：逐库 DMV 使用率行（IsUnused 固化）+ 同库碎片扫描（TableName|IndexName 归一取
@@ -422,7 +422,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
             catch (Exception ex)
             {
                 // 不可访问的库跳过，不影响其他库（Warning 留痕排查静默空批次）
-                Log.Warning(ex, "实例 {Id} 使用率采集跳过库 {Db}", e.Id, dbName);
+                Log.Warning(ex, "{Id} örneğinde kullanım toplanırken {Db} atlandı.", e.Id, dbName);
                 skipped.Add(dbName);
                 continue;
             }
@@ -453,19 +453,19 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
                         catch (Exception ex)
                         {
                             // 表级容错：巨表超时/瞬断只损失该表碎片率
-                            Log.Warning(ex, "实例 {Id} 库 {Db} 表 {Table} 碎片扫描跳过", e.Id, dbName, t.TableName);
+                            Log.Warning(ex, "{Id} örneğinde {Db} veritabanındaki {Table} tablosunun parçalanma taraması atlandı.", e.Id, dbName, t.TableName);
                             fragSkippedTables++;
                         }
                         await Task.Delay(FragTableIntervalMs);
                     }
                     if (fragSkippedTables > 0)
-                        Log.Warning("实例 {Id} 库 {Db} 碎片扫描共跳过 {Count} 张表（超时/失败，对应表碎片率缺省）",
+                        Log.Warning("{Id} örneğinde {Db} veritabanında {Count} tablonun parçalanma taraması tamamlanamadı. Bu tablolarda parçalanma verisi bulunmaz.",
                             e.Id, dbName, fragSkippedTables);
                 }
                 catch (Exception ex)
                 {
                     // 表清单获取失败：整库无碎片数据，使用率保留
-                    Log.Warning(ex, "实例 {Id} 库 {Db} 碎片表清单获取失败，本批无碎片数据（使用率已保留）", e.Id, dbName);
+                    Log.Warning(ex, "{Id} örneğinde {Db} veritabanında taranacak tablolar alınamadı. Kullanım kaydedildi, parçalanma verisi yok.", e.Id, dbName);
                 }
 
                 foreach (var r in dbRows)
@@ -476,7 +476,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
 
         // 全部目标库被跳过 = 假成功陷阱，同缺失索引路径：不落空批次直接抛错
         if (targets.Count > 0 && skipped.Count == targets.Count)
-            throw DbpilotInaccessibleDbsException.Create("索引使用率", skipped);
+            throw DbpilotInaccessibleDbsException.Create("indeks kullanımı", skipped);
 
         // 空批次标记行（本批 0 条时推进批次时间）+ 分批落库 + 冷却刷新
         await PersistSnapshotsAsync(db, e.Id, rows, snapTime, LastUsageCollectUtc,
@@ -489,7 +489,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
                 TypeDesc = string.Empty,
                 SnapshotTime = snapTime,
             },
-            "实例 {Id} 索引使用率快照落库 {Count} 条（{Time:u}）",
+            "{Id} örneğinde {Count} indeks kullanım kaydı saklandı ({Time:u}).",
             e.Id, rows.Count, snapTime);
     }
 
@@ -558,7 +558,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
         }
         catch (Exception ex)
         {
-            return ServiceResult<IndexUsageSnapshotResult>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<IndexUsageSnapshotResult>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
     }
 
@@ -656,7 +656,7 @@ public class IndexDiagnoseService(IServiceProvider sp, AesGcmCrypto crypto, IDat
         }
         catch (Exception ex)
         {
-            return ServiceResult<List<IndexUsageTrendPoint>>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<List<IndexUsageTrendPoint>>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
     }
 

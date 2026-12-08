@@ -21,7 +21,7 @@ public partial class SqlServerSchemaInitializer(string connectionString, ILogger
             CreateDatabaseIfMissing();
 
         var batches = SplitBatches(ReadEmbeddedSchema());
-        logger?.LogInformation("平台库结构初始化（sqlserver）：共 {Count} 个批次", batches.Length);
+        logger?.LogInformation("SQL Server platform şeması başlatılıyor ({Count} grup).", batches.Length);
 
         using var conn = new SqlConnection(connectionString);
         conn.Open();
@@ -35,7 +35,7 @@ public partial class SqlServerSchemaInitializer(string connectionString, ILogger
             "DBPilot.SqlServer.Scripts.migrations.", VersionTableSql,
             _ => false,   // 脚本自带 IF NOT EXISTS 守卫
             logger);
-        logger?.LogInformation("平台库结构初始化完成");
+        logger?.LogInformation("Platform veritabanı şeması hazır.");
     }
 
 
@@ -76,9 +76,9 @@ public partial class SqlServerSchemaInitializer(string connectionString, ILogger
 
         // 库名来自连接串配置，非用户输入；标识符再校验一次防注入
         if (!IdentifierRegex().IsMatch(dbName))
-            throw new InvalidOperationException($"非法数据库名：{dbName}");
+            throw new InvalidOperationException($"Geçersiz veritabanı adı: {dbName}");
 
-        logger?.LogInformation("平台库 {DbName} 不存在，自动创建", dbName);
+        logger?.LogInformation("{DbName} platform veritabanı bulunamadı ve otomatik oluşturuldu.", dbName);
         using var create = new SqlCommand(
             $"CREATE DATABASE [{dbName}]", conn);
         create.ExecuteNonQuery();
@@ -88,7 +88,7 @@ public partial class SqlServerSchemaInitializer(string connectionString, ILogger
     public static string ReadEmbeddedSchema()
     {
         using var stream = typeof(SqlServerSchemaInitializer).Assembly.GetManifestResourceStream(SchemaResourceName)
-            ?? throw new InvalidOperationException($"未找到内嵌资源 {SchemaResourceName}");
+            ?? throw new InvalidOperationException($"Gömülü kaynak bulunamadı: {SchemaResourceName}");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

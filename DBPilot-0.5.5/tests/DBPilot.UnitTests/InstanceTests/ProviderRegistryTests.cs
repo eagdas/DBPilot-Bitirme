@@ -89,7 +89,7 @@ public class ProviderRegistryTests
             () => provider.TestConnectionAsync(new InstanceConfig { Engine = "mysql" }));
 
         Assert.Equal("mysql", ex.Engine);
-        Assert.Contains("未注册引擎「mysql」", ex.Message);
+        Assert.Contains("«mysql» motoru kayıtlı değil", ex.Message);
         Assert.Contains("fakeone", ex.Message);          // 已注册清单
         Assert.Contains("DBPilot.MySql", ex.Message);    // 接入指引（引用引擎包即自动注册）
     }
@@ -122,7 +122,7 @@ public class ProviderRegistryTests
         // InstanceConfig 默认 sqlserver 不会被误判为空；显式清空模拟脏数据
         var ex = await Assert.ThrowsAsync<DbpilotUnsupportedException>(
             () => provider.TestConnectionAsync(new InstanceConfig { Engine = "" }));
-        Assert.Contains("未注册引擎", ex.Message);
+        Assert.Contains("motoru kayıtlı değil", ex.Message);
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public class ProviderRegistryTests
                 new HashSet<string> { DbpilotFeatures.DeadlockEvents })]);
 
         Assert.False(registry.Supports("mysql", DbpilotFeatures.DeadlockEvents));
-        Assert.Equal("死锁事件读取不支持 mysql 实例（无对等数据源）",
+        Assert.Equal("mysql motoru kilitlenme olaylarını okuma işlemini desteklemiyor. Uygun veri kaynağı bulunamadı.",
             DbpilotUnsupportedException.Feature("mysql", DbpilotFeatures.DeadlockEvents).Message);
     }
 

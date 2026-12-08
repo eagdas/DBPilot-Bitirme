@@ -17,7 +17,7 @@ public sealed class MySqlDialect : IPlatformDialect
         "minute" => $"CAST(DATE_FORMAT({column}, '%Y-%m-%d %H:%i:00') AS DATETIME(3))",
         "hour"   => $"CAST(DATE_FORMAT({column}, '%Y-%m-%d %H:00:00') AS DATETIME(3))",
         "day"    => $"CAST(DATE_FORMAT({column}, '%Y-%m-%d 00:00:00') AS DATETIME(3))",
-        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "未知桶粒度"),
+        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Bilinmeyen örnekleme aralığı."),
     };
 
     public string DeadlockPageCountSql(string condSql) => $"""

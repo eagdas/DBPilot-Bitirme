@@ -39,7 +39,7 @@ public class TopSqlService(IServiceProvider sp, AesGcmCrypto crypto, IDatabasePr
         }
         catch (Exception ex)
         {
-            return ServiceResult<TopSqlRealtimeResult>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<TopSqlRealtimeResult>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
 
         var m = metric == "total" ? "total" : "avg";
@@ -94,7 +94,7 @@ public class TopSqlService(IServiceProvider sp, AesGcmCrypto crypto, IDatabasePr
         }
         catch (Exception ex)
         {
-            return ServiceResult<TopSqlHistoryResult>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<TopSqlHistoryResult>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
 
         // 占比分母 = 展示的 TopN 行自身合计（口径同实时页），先截取再算
@@ -139,7 +139,7 @@ public class TopSqlService(IServiceProvider sp, AesGcmCrypto crypto, IDatabasePr
     {
         fingerprint = (fingerprint ?? "").Trim().ToLowerInvariant();
         if (fingerprint.IsNullOrEmpty() || !IsHex(fingerprint))
-            return ServiceResult<bool>.Failed("指纹格式不合法（应为十六进制）");
+            return ServiceResult<bool>.Failed("Parmak izi onaltılık biçimde olmalıdır.");
 
         var dbc = sp.GetService<DbContext>();
         if (dbc is null) return ServiceResult<bool>.Failed(InstanceConfigResolver.DbNotConfigured);

@@ -127,11 +127,11 @@ public class BlockingService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
     {
         var db = sp.GetService<DbContext>();
         if (db is null)
-            return ServiceResult<BlockingEventDetail>.Failed(InstanceConfigResolver.DbNotConfiguredFor("查询历史阻塞"));
+            return ServiceResult<BlockingEventDetail>.Failed(InstanceConfigResolver.DbNotConfiguredFor("engelleme geçmişini sorgulama"));
 
         var e = await db.Query<DbpilotBlockingEvent>().FirstOrDefaultAsync(x => x.Id == eventId);
         if (e is null)
-            return ServiceResult<BlockingEventDetail>.Failed($"阻塞事件 {eventId} 不存在");
+            return ServiceResult<BlockingEventDetail>.Failed($"Engelleme olayı {eventId} bulunamadı.");
 
         // chain_tree 与序列化同源的 CamelCase 规则；脏数据容错为 null（详情弹窗仅展示元信息）
         BlockingNode? tree = null;
@@ -219,7 +219,7 @@ public class BlockingService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
         }
         catch (Exception ex)
         {
-            return ServiceResult<BlockingOverview>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<BlockingOverview>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
     }
 

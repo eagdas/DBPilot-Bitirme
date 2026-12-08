@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../locales/tr'
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import dayjs from 'dayjs'
 import type { ECharts } from 'echarts/core'
@@ -26,7 +27,7 @@ import { useGlobalInstance } from '../../composables/useGlobalInstance'
 import { usePolling } from '../../composables/usePolling'
 import { useTimeRange } from '../../composables/useTimeRange'
 import { fitColumnWidth, TIME_COL_W } from '../../utils/fitColumnWidth'
-import { fmtDur, fmtMsUnit, fmtTime } from '../../utils/format'
+import { fmtDur, fmtMsUnit, fmtNum, fmtTime } from '../../utils/format'
 
 // 实例级诊断（无库维度）：实例来自顶栏全局上下文，首载/切换 → onInstanceChange 立即拉一次
 const { instanceId, init } = useGlobalInstance(() => onInstanceChange())
@@ -74,14 +75,14 @@ const histStatus = ref<'all' | 'ongoing' | 'resolved'>('all')
 
 /** 库筛选（按留痕头库过滤；'' = 全部库。选项来自实例在线库列表） */
 const histDb = ref('')
-const dbOptions = ref<{ value: string; label: string }[]>([{ value: '', label: '全部库' }])
+const dbOptions = ref<{ value: string; label: string }[]>([{ value: '', label: 'Tüm veritabanları' }])
 
 async function loadDbOptions() {
   histDb.value = ''
   if (instanceId.value === undefined) return
   try {
     const dbs = await listDatabases(instanceId.value)
-    dbOptions.value = [{ value: '', label: '全部库' }, ...dbs.map(d => ({ value: d, label: d }))]
+    dbOptions.value = [{ value: '', label: 'Tüm veritabanları' }, ...dbs.map(d => ({ value: d, label: d }))]
   } catch {
     // 库列表拉取失败不阻断主流程（保留"全部库"）
   }
@@ -170,10 +171,10 @@ function renderTrend() {
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
-      valueFormatter: (v: number) => (v == null ? '-' : v.toLocaleString()),
+      valueFormatter: (v: number) => (fmtNum(v)),
     },
     legend: {
-      data: ['等待秒累计', '次数'],
+      data: ['Toplam bekleme (sn)', 'Olay sayısı'],
       icon: 'roundRect',
       itemWidth: 14,
       itemHeight: 4,
@@ -182,7 +183,7 @@ function renderTrend() {
     grid: { left: 8, right: 8, top: 32, bottom: 4, containLabel: true },
     xAxis: {
       type: 'category',
-      data: items.map(i => dayjs(i.bucketStartUtc).format('MM-DD HH:mm')),
+      data: items.map(i => dayjs(i.bucketStartUtc).format(tr.date.shortMinute)),
       axisLabel: { hideOverlap: true },
     },
     yAxis: [
@@ -196,14 +197,14 @@ function renderTrend() {
     ],
     series: [
       {
-        name: '等待秒累计',
+        name: 'Toplam bekleme (sn)',
         type: 'bar',
         data: items.map(i => i.totalWaitSeconds),
         barMaxWidth: 18,
         itemStyle: { color: CHART_COLORS.warning, borderRadius: [3, 3, 0, 0] },
       },
       {
-        name: '次数',
+        name: 'Olay sayısı',
         type: 'line',
         yAxisIndex: 1,
         data: items.map(i => i.count),
@@ -218,7 +219,7 @@ function renderTrend() {
       type: 'text',
       left: 'center',
       top: 'middle',
-      style: { text: '暂无数据', fill: palette.text.tertiary, fontSize: 13 },
+      style: { text: 'Veri yok', fill: palette.text.tertiary, fontSize: 13 },
     }],
   }, true)
 }
@@ -230,20 +231,20 @@ const detail = ref<BlockingEventDetail>()
 
 // 头会话列量测拼上「会话ID + 全角空格」前缀
 // （单元格实际渲染两者拼接，只量 headInfo 会让前缀挤掉文本宽度 → 未超长也出省略号）
-const headW = computed(() => fitColumnWidth(histRows.value.map(r => `${r.headSessionId ?? ''}　${r.headInfo ?? ''}`), { min: 170, max: 340 }))
+const headW = computed(() => fitColumnWidth(histRows.value.map(r => `${r.headSessionId ?? ''} ${r.headInfo ?? ''}`), { min: 170, max: 340 }))
 const dbW = computed(() => fitColumnWidth(histRows.value.map(r => r.headDbName ?? '-'), { min: 90, max: 160 }))
 
 const eventColumns = computed(() => [
   { title: '#', key: 'seq', width: 48 },
-  { title: '开始时间', key: 'startTime', width: TIME_COL_W },
-  { title: '持续时长', key: 'duration', width: 100 },
-  { title: '头会话', key: 'head', width: headW.value },
-  { title: '根阻塞 SQL', key: 'headSql', width: 260 },
-  { title: '数据库', key: 'db', width: dbW.value },
-  { title: '被阻塞', dataIndex: 'blockedCount', width: 70 },
-  { title: '最长等待', key: 'maxWait', width: 85 },
-  { title: '状态', key: 'resolved', width: 90 },
-  { title: '操作', key: 'op', width: 60, fixed: 'right' as const },
+  { title: 'Başlangıç', key: 'startTime', width: TIME_COL_W },
+  { title: 'Süre', key: 'duration', width: 100 },
+  { title: 'Baş oturum', key: 'head', width: headW.value },
+  { title: 'Kök engelleyici sorgu', key: 'headSql', width: 260 },
+  { title: 'Veritabanı', key: 'db', width: dbW.value },
+  { title: 'Engellenen', dataIndex: 'blockedCount', width: 70 },
+  { title: 'En uzun bekleme', key: 'maxWait', width: 85 },
+  { title: 'Durum', key: 'resolved', width: 90 },
+  { title: 'İşlemler', key: 'op', width: 60, fixed: 'right' as const },
 ])
 
 async function openDetail(id: number) {
@@ -298,10 +299,10 @@ function closeChain() {
 
 /** 节点角色样式：浅色填充 + 彩描边（与死锁关系图同风格），色值取 palette 单一来源 */
 function nodeStyle(n: BlockingNode, root: boolean) {
-  if (n.isSystem) return { fill: palette.bg.code, border: palette.text.tertiary, text: '系统', bg: palette.text.tertiary }
-  if (n.isSleepingHead) return { fill: palette.warning.bg, border: palette.warning.text, text: '睡着拿锁', bg: palette.warning.text }
-  if (root) return { fill: palette.danger.bg, border: palette.danger.text, text: '根阻塞', bg: palette.danger.text }
-  return { fill: palette.brand.primaryBg, border: palette.brand.primary, text: '被阻塞', bg: palette.brand.primary }
+  if (n.isSystem) return { fill: palette.bg.code, border: palette.text.tertiary, text: 'Sistem', bg: palette.text.tertiary }
+  if (n.isSleepingHead) return { fill: palette.warning.bg, border: palette.warning.text, text: 'Boşta ve kilit tutuyor', bg: palette.warning.text }
+  if (root) return { fill: palette.danger.bg, border: palette.danger.text, text: 'Kök engelleyici', bg: palette.danger.text }
+  return { fill: palette.brand.primaryBg, border: palette.brand.primary, text: 'Engellenen', bg: palette.brand.primary }
 }
 
 function renderTreeChart(tree: BlockingNode) {
@@ -340,7 +341,7 @@ function renderTreeChart(tree: BlockingNode) {
         show: true,
         position: 'top',
         distance: 8,
-        formatter: `{id|会话 ${n.sessionId}} {tag|${s.text}}\n{sub|${`${n.loginName ?? '-'}@${n.hostName ?? '-'}`.slice(0, 20)}}\n{sub|${[n.programName ?? '', n.dbName ?? ''].filter(Boolean).join(' · ').slice(0, 22)}}`,
+        formatter: `{id|Oturum ${n.sessionId}} {tag|${s.text}}\n{sub|${`${n.loginName ?? '-'}@${n.hostName ?? '-'}`.slice(0, 20)}}\n{sub|${[n.programName ?? '', n.dbName ?? ''].filter(Boolean).join(' · ').slice(0, 22)}}`,
         rich: {
           id: { fontSize: 13, fontWeight: 'bold', color: s.border, lineHeight: 18 },
           tag: { fontSize: 10, color: '#fff', backgroundColor: s.bg, padding: [1, 4], borderRadius: 3 },
@@ -380,15 +381,15 @@ function renderTreeChart(tree: BlockingNode) {
         if (!p.dataType || p.dataType !== 'node') return ''
         const n: BlockingNode = p.data.raw
         const lines = [
-          `<b>会话 ${n.sessionId}</b>${n.isSystem ? '（系统节点）' : ''}${n.isSleepingHead ? '（睡着拿锁）' : ''}`,
-          n.loginName ? `${n.loginName}@${n.hostName ?? '-'}${n.programName ? `（${n.programName}）` : ''}` : '',
-          n.dbName ? `库：${n.dbName}` : '',
-          n.waitType ? `等待：${n.waitType} ${fmtMsUnit(n.waitTimeMs)}` : '',
-          n.totalElapsedMs != null ? `已执行：${fmtMsUnit(n.totalElapsedMs)}` : '',
-          n.openTranCount > 0 ? `开事务：${n.openTranCount}` : '',
-          n.sqlText ? `SQL：${n.sqlText.slice(0, 80).replace(/\s+/g, ' ')}` : '',
+          `<b>Oturum ${n.sessionId}</b>${n.isSystem ? '(Sistem düğümü)' : ''}${n.isSleepingHead ? '(Boşta ve kilit tutuyor)' : ''}`,
+          n.loginName ? `${n.loginName}@${n.hostName ?? '-'}${n.programName ? ` (${n.programName})` : ''}` : '',
+          n.dbName ? `Veritabanı:${n.dbName}` : '',
+          n.waitType ? `Bekleme:${n.waitType} ${fmtMsUnit(n.waitTimeMs)}` : '',
+          n.totalElapsedMs != null ? `Yürütme:${fmtMsUnit(n.totalElapsedMs)}` : '',
+          n.openTranCount > 0 ? `Açık işlem:${n.openTranCount}` : '',
+          n.sqlText ? `SQL: ${n.sqlText.slice(0, 80).replace(/\s+/g, ' ')}` : '',
           ...(n.locks ?? []).slice(0, 3).map(l =>
-              `${l.lockStatus === 'WAIT' ? '等待锁' : '持有锁'}：${l.lockMode} ${l.objectName ?? l.dbName ?? ''}`),
+              `${l.lockStatus === 'WAIT' ? 'Beklenen kilit' : 'Tutulan kilit'}: ${l.lockMode} ${l.objectName ?? l.dbName ?? ''}`),
         ].filter(Boolean)
         return lines.join('<br/>')
       },
@@ -444,45 +445,45 @@ onBeforeUnmount(() => {
     <a-card>
       <!-- 工具栏（实例在顶栏全局选择，两 tab 共用） -->
       <div v-if="tab === 'realtime'" class="toolbar" style="margin-bottom: 16px">
-        <a-switch v-model:checked="autoRefresh" checked-children="自动刷新" un-checked-children="已暂停" @change="toggleAuto" />
-        <span v-if="overview" class="text-tertiary">更新于 {{ fmtTime(overview.snapshotTimeUtc, 'HH:mm:ss') }}</span>
+        <a-switch v-model:checked="autoRefresh" checked-children="Otomatik yenile" un-checked-children="Duraklatıldı" @change="toggleAuto" />
+        <span v-if="overview" class="text-tertiary">Güncelleme {{ fmtTime(overview.snapshotTimeUtc, 'HH:mm:ss') }}</span>
       </div>
 
       <a-tabs v-model:active-key="tab">
         <!-- 历史阻塞（dbpilot_blocking_event 留痕） -->
-        <a-tab-pane key="history" tab="历史阻塞">
+        <a-tab-pane key="history" tab="Engelleme geçmişi">
           <!-- 统计卡：近一天 / 近一周 / 近两周阻塞数量（对齐阿里云） -->
           <div class="stat-grid">
-            <StatCard title="近一天的阻塞数量" :value="histStats?.dayCount ?? 0" unit="条" />
-            <StatCard title="近一周的阻塞数量" :value="histStats?.weekCount ?? 0" unit="条" />
-            <StatCard title="近两周的阻塞数量" :value="histStats?.twoWeekCount ?? 0" unit="条" />
+            <StatCard title="Son 24 saatteki engelleme sayısı" :value="histStats?.dayCount ?? 0" unit="kayıt" />
+            <StatCard title="Son haftadaki engelleme sayısı" :value="histStats?.weekCount ?? 0" unit="kayıt" />
+            <StatCard title="Son iki haftadaki engelleme sayısı" :value="histStats?.twoWeekCount ?? 0" unit="kayıt" />
           </div>
 
           <div class="toolbar" style="margin-bottom: 12px">
-            <span>状态：</span>
+            <span>Durum</span>
             <a-select
               v-model:value="histStatus"
               style="width: 120px"
               :options="[
-                { value: 'all', label: '全部' },
-                { value: 'ongoing', label: '进行中' },
-                { value: 'resolved', label: '已解除' },
+                { value: 'all', label: 'Tümü' },
+                { value: 'ongoing', label: 'Sürüyor' },
+                { value: 'resolved', label: 'Çözüldü' },
               ]"
               @change="searchEvents"
             />
-            <span>库：</span>
+            <span>Veritabanı:</span>
             <a-select v-model:value="histDb" style="width: 180px" :options="dbOptions" @change="searchEvents" />
-            <span>时间：</span>
+            <span>Zaman</span>
             <a-select :value="histRangeKey" style="width: 140px" :options="histRangeOptions" @change="onHistPresetChange" />
             <a-range-picker
               v-model:value="histCustomRange"
               show-time
-              format="YYYY-MM-DD HH:mm"
-              :placeholder="['开始时间', '结束时间']"
+              :format="tr.date.minute"
+              :placeholder="['Başlangıç', 'Bitiş']"
               :disabled-date="histDisabledDate"
               @change="onHistCustomChange"
             />
-            <a-button type="primary" @click="searchEvents">刷新</a-button>
+            <a-button type="primary" @click="searchEvents">Yenile</a-button>
           </div>
 
           <!-- 阻塞趋势：柱 = 等待秒累计 / 线 = 事件次数（跟随时间筛选） -->
@@ -500,7 +501,7 @@ onBeforeUnmount(() => {
               pageSize: histQuery.limit,
               total: histTotal,
               showSizeChanger: true,
-              showTotal: (t: number) => `共 ${t} 条`,
+              showTotal: (t: number) => `Toplam ${t} kayıt`,
             }"
             @change="onEventPageChange"
           >
@@ -513,14 +514,14 @@ onBeforeUnmount(() => {
               </template>
               <template v-else-if="column.key === 'duration'">
                 <template v-if="record.resolved">{{ fmtDur(eventDuration(record)) }}</template>
-                <span v-else style="color: var(--danger-text)">至今 {{ fmtDur(eventDuration(record)) }}</span>
+                <span v-else style="color: var(--danger-text)">Şimdiye kadar {{ fmtDur(eventDuration(record)) }}</span>
               </template>
               <template v-else-if="column.key === 'head'">
                 <span style="font-weight: 600">{{ record.headSessionId }}</span>
-                <span style="color: var(--text-secondary)">　<EllipsisText :text="record.headInfo" viewer-title="头会话" /></span>
+                <span style="color: var(--text-secondary)"> <EllipsisText :text="record.headInfo" viewer-title="Baş oturum" /></span>
               </template>
               <template v-else-if="column.key === 'headSql'">
-                <EllipsisText :text="record.headSql" viewer-title="根阻塞 SQL" mono />
+                <EllipsisText :text="record.headSql" viewer-title="Kök engelleyici sorgu" mono />
               </template>
               <template v-else-if="column.key === 'db'">
                 {{ record.headDbName ?? '-' }}
@@ -529,29 +530,29 @@ onBeforeUnmount(() => {
                 {{ fmtDur(record.maxWaitSeconds) }}
               </template>
               <template v-else-if="column.key === 'resolved'">
-                <a-tag v-if="record.resolved">已解除</a-tag>
-                <a-tag v-else color="red">进行中</a-tag>
+                <a-tag v-if="record.resolved">Çözüldü</a-tag>
+                <a-tag v-else color="red">Sürüyor</a-tag>
               </template>
               <template v-else-if="column.key === 'op'">
-                <a-button size="small" type="link" @click="openDetail(record.id)">详情</a-button>
+                <a-button size="small" type="link" @click="openDetail(record.id)">Ayrıntılar</a-button>
               </template>
             </template>
           </a-table>
         </a-tab-pane>
 
         <!-- 实时阻塞 -->
-        <a-tab-pane key="realtime" tab="实时阻塞">
+        <a-tab-pane key="realtime" tab="Canlı engelleme">
           <!-- 总览卡片 -->
           <template v-if="overview">
             <div v-if="overview.chainCount > 0" class="stat-grid">
-              <StatCard title="阻塞链" :value="overview.chainCount" unit="条" tone="danger" />
-              <StatCard title="最长阻塞" :value="fmtDur(overview.maxWaitSeconds)" />
-              <StatCard title="涉及会话" :value="overview.involvedSessions" unit="个" />
+              <StatCard title="Engelleme zinciri" :value="overview.chainCount" unit="kayıt" tone="danger" />
+              <StatCard title="En uzun engelleme" :value="fmtDur(overview.maxWaitSeconds)" />
+              <StatCard title="Etkilenen oturum" :value="overview.involvedSessions" unit="adet" />
             </div>
 
             <a-empty
               v-if="overview.chainCount === 0"
-              description="当前无阻塞"
+              description="Şu anda engelleme yok"
               :image="undefined"
               style="padding: 48px 0"
             />
@@ -561,7 +562,7 @@ onBeforeUnmount(() => {
               <div v-for="t in overview.trees" :key="t.sessionId" class="tree">
                 <div class="tree-head">
                   <a-button size="small" type="link" @click="toggleChain(t.sessionId)">
-                    {{ expandedId === t.sessionId ? '收起关系图' : '查看关系图' }}
+                    {{ expandedId === t.sessionId ? 'İlişki grafiğini gizle' : 'İlişki grafiğini göster' }}
                   </a-button>
                 </div>
                 <BlockTreeNode :node="t" root @show-sql="showSql" />
@@ -571,47 +572,46 @@ onBeforeUnmount(() => {
                   class="chain-chart"
                 ></div>
                 <div v-if="expandedId === t.sessionId" class="text-tertiary" style="margin-top: 6px; font-size: 12px">
-                  左 = 阻塞源头，向右逐级展开｜红 = 根阻塞｜橙 = 睡着拿锁｜蓝 = 被阻塞｜灰 = 系统会话｜
-                  橙箭头 = 阻塞方向（标签为等待类型和时长）｜悬停看详情，滚轮缩放可拖拽
+                  Solda engellemenin kaynağı, sağda engellenen oturumlar yer alır. Kırmızı kök engelleyiciyi, turuncu kilit tutan boş oturumu, mavi engellenen oturumu, gri sistem oturumunu gösterir. Turuncu oklar bekleme türü ve süresiyle yönü gösterir. Ayrıntı için üzerine gelin, yakınlaştırmak için kaydırın.
                 </div>
               </div>
             </div>
           </template>
-          <a-empty v-else-if="instanceId !== undefined" description="加载中…" style="padding: 48px 0" />
+          <a-empty v-else-if="instanceId !== undefined" description="Yükleniyor…" style="padding: 48px 0" />
         </a-tab-pane>
       </a-tabs>
     </a-card>
 
     <!-- 历史事件详情：元信息 + 链路快照（最近一次采样的阻塞树） -->
-    <a-modal v-model:open="detailOpen" :title="`阻塞事件 #${detail?.id ?? ''}`" :width="860" :footer="null">
-      <a-empty v-if="detailLoading" description="加载中…" style="padding: 48px 0" />
+    <a-modal v-model:open="detailOpen" :title="`Engelleme olayı #${detail?.id ?? ''}`" :width="860" :footer="null">
+      <a-empty v-if="detailLoading" description="Yükleniyor…" style="padding: 48px 0" />
       <template v-else-if="detail">
         <a-descriptions :column="3" size="small" bordered style="margin-bottom: 12px">
-          <a-descriptions-item label="开始时间">{{ fmtTime(detail.startTimeUtc) }}</a-descriptions-item>
-          <a-descriptions-item label="结束时间">{{ detail.endTimeUtc ? fmtTime(detail.endTimeUtc) : '—' }}</a-descriptions-item>
-          <a-descriptions-item label="持续时长">{{ fmtDur(eventDuration(detail)) }}</a-descriptions-item>
-          <a-descriptions-item label="头会话" :span="2">{{ detail.headSessionId }}（{{ detail.headInfo ?? '-' }}）</a-descriptions-item>
-          <a-descriptions-item label="状态">
-            <a-tag v-if="detail.resolved">已解除</a-tag>
-            <a-tag v-else color="red">进行中</a-tag>
+          <a-descriptions-item label="Başlangıç">{{ fmtTime(detail.startTimeUtc) }}</a-descriptions-item>
+          <a-descriptions-item label="Bitiş">{{ detail.endTimeUtc ? fmtTime(detail.endTimeUtc) : '—' }}</a-descriptions-item>
+          <a-descriptions-item label="Süre">{{ fmtDur(eventDuration(detail)) }}</a-descriptions-item>
+          <a-descriptions-item label="Baş oturum" :span="2">{{ detail.headSessionId }} ({{ detail.headInfo ?? '-' }})</a-descriptions-item>
+          <a-descriptions-item label="Durum">
+            <a-tag v-if="detail.resolved">Çözüldü</a-tag>
+            <a-tag v-else color="red">Sürüyor</a-tag>
           </a-descriptions-item>
-          <a-descriptions-item label="被阻塞会话">{{ detail.blockedCount }}</a-descriptions-item>
-          <a-descriptions-item label="最长等待">{{ fmtDur(detail.maxWaitSeconds) }}</a-descriptions-item>
-          <a-descriptions-item label="链路快照">最近一次采样</a-descriptions-item>
+          <a-descriptions-item label="Engellenen oturumlar">{{ detail.blockedCount }}</a-descriptions-item>
+          <a-descriptions-item label="En uzun bekleme">{{ fmtDur(detail.maxWaitSeconds) }}</a-descriptions-item>
+          <a-descriptions-item label="Zincir anlık görüntüsü">Son örnekleme</a-descriptions-item>
         </a-descriptions>
         <BlockTreeNode v-if="detail.tree" :node="detail.tree" root @show-sql="showSql" />
-        <a-empty v-else description="无链路快照" style="padding: 32px 0" />
+        <a-empty v-else description="Zincir anlık görüntüsü yok" style="padding: 32px 0" />
       </template>
     </a-modal>
 
     <!-- SQL 全文弹窗：当前语句 + 完整批（含已执行过的拿锁语句） -->
-    <a-modal v-model:open="sqlOpen" title="SQL 全文" :width="800" :footer="null">
+    <a-modal v-model:open="sqlOpen" title="Tam SQL metni" :width="800" :footer="null">
       <template v-if="sqlFull">
-        <div style="font-weight: 600; margin-bottom: 4px">当前执行语句</div>
+        <div style="font-weight: 600; margin-bottom: 4px">Çalışan ifade</div>
         <SqlText :text="sqlFull" :max-height="320" />
       </template>
       <template v-if="batchFull && batchFull !== sqlFull">
-        <div style="font-weight: 600; margin: 12px 0 4px">完整批处理（含已执行语句）</div>
+        <div style="font-weight: 600; margin: 12px 0 4px">Tam sorgu grubu (yürütülen ifadeler dahil)</div>
         <SqlText :text="batchFull" :max-height="320" />
       </template>
     </a-modal>

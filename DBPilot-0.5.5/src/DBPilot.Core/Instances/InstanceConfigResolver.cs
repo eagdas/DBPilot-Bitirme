@@ -13,11 +13,11 @@ namespace DBPilot.Core.Instances;
 /// </summary>
 public static class InstanceConfigResolver
 {
-    public const string DbNotConfigured = "平台库未配置（DBPilot:ConnectionString 为空），无法诊断";
+    public const string DbNotConfigured = "Platform bağlantı dizesi (DBPilot:ConnectionString) boş. Teşhis yapılamadı.";
 
     /// <summary>各服务场景化变体（诊断/管理实例/查询死锁/查询历史阻塞…），前缀与常量逐字一致。</summary>
     public static string DbNotConfiguredFor(string action)
-        => $"平台库未配置（DBPilot:ConnectionString 为空），无法{action}";
+        => $"Platform bağlantı dizesi (DBPilot:ConnectionString) boş. İstenen işlem tamamlanamadı: {action}.";
 
     /// <summary>engine 空/空白 = sqlserver（dbpilot_instance.engine 口径；写入侧已归一 trim 小写）。</summary>
     internal static string EngineOrDefault(string? engine)
@@ -29,7 +29,7 @@ public static class InstanceConfigResolver
         if (db is null) return (DbNotConfigured, null);
 
         var entity = await db.Query<DbpilotInstance>().FirstOrDefaultAsync(x => x.Id == id);
-        return entity is null ? ("实例不存在", null) : (null, entity);
+        return entity is null ? ("Örnek bulunamadı.", null) : (null, entity);
     }
 
     /// <summary>
@@ -42,7 +42,7 @@ public static class InstanceConfigResolver
         DbContext db, ProviderRegistry registry, int instanceId, string feature)
     {
         var entity = await db.Query<DbpilotInstance>().Where(x => x.Id == instanceId).FirstOrDefaultAsync();
-        if (entity is null) return "实例不存在";
+        if (entity is null) return "Örnek bulunamadı.";
 
         var engine = EngineOrDefault(entity.Engine);
         return registry.Supports(engine, feature)

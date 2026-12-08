@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '../../locales/tr'
 import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
@@ -21,7 +22,7 @@ import { useGlobalInstance } from '../../composables/useGlobalInstance'
 import { palette } from '../../theme/palette'
 import { useTimeRange } from '../../composables/useTimeRange'
 import { TIME_COL_W } from '../../utils/fitColumnWidth'
-import { fmtTime } from '../../utils/format'
+import { fmtFixed, fmtNum, fmtTime } from '../../utils/format'
 import { CAP, useEngineCaps } from '../../api/engine'
 
 const router = useRouter()
@@ -55,11 +56,11 @@ const trendSpanMinutes = ref(1440)
 
 // 锁资源类型分色：语义固定（主指标/成功/等待/紫/中性）
 const TREND_SERIES = [
-  { name: 'KEY 锁', key: 'keyLocks', color: CHART_COLORS.primary },
-  { name: 'OBJECT 锁', key: 'objectLocks', color: CHART_COLORS.success },
-  { name: 'PAGE 锁', key: 'pageLocks', color: CHART_COLORS.warning },
-  { name: 'RID 锁', key: 'ridLocks', color: CHART_COLORS.purple },
-  { name: '其他', key: 'otherLocks', color: palette.text.tertiary },
+  { name: 'KEY kilidi', key: 'keyLocks', color: CHART_COLORS.primary },
+  { name: 'OBJECT kilidi', key: 'objectLocks', color: CHART_COLORS.success },
+  { name: 'PAGE kilidi', key: 'pageLocks', color: CHART_COLORS.warning },
+  { name: 'RID kilidi', key: 'ridLocks', color: CHART_COLORS.purple },
+  { name: 'Diğer', key: 'otherLocks', color: palette.text.tertiary },
 ] as const
 
 async function loadTrend() {
@@ -69,7 +70,7 @@ async function loadTrend() {
   trendTotal.value = points.reduce((s, p) => s + p.total, 0)
   trendSpanMinutes.value = from && to ? dayjs(to).diff(dayjs(from), 'minute') : 1440
 
-  const labelFmt = trendSpanMinutes.value > 48 * 60 ? 'MM-DD' : 'MM-DD HH:mm'
+  const labelFmt = trendSpanMinutes.value > 48 * 60 ? tr.date.short : tr.date.shortMinute
   trendChart = rebindChart(trendChart, trendEl.value) ?? initChart(trendEl.value)
   trendChart.setOption({
     grid: { left: 48, right: 24, top: 36, bottom: 28 },
@@ -115,13 +116,13 @@ async function loadMetricsTrend() {
   rateAvg.value = vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null
 
   const spanMinutes = from && to ? dayjs(to).diff(dayjs(from), 'minute') : 1440
-  const labelFmt = spanMinutes > 48 * 60 ? 'MM-DD' : 'MM-DD HH:mm'
+  const labelFmt = spanMinutes > 48 * 60 ? tr.date.short : tr.date.shortMinute
   rateChart = rebindChart(rateChart, rateEl.value) ?? initChart(rateEl.value)
   rateChart.setOption({
     grid: { left: 48, right: 24, top: 20, bottom: 28 },
     tooltip: {
       trigger: 'axis',
-      valueFormatter: (v: unknown) => (v == null ? '-' : `${Number(v).toFixed(4)} 次/秒`),
+      valueFormatter: (v: unknown) => (v == null ? '-' : `${fmtFixed(Number(v), 4)} olay/sn`),
     },
     xAxis: {
       type: 'category',
@@ -131,7 +132,7 @@ async function loadMetricsTrend() {
     },
     yAxis: { type: 'value', axisLabel: { fontSize: 11 } },
     series: [{
-      name: '死锁速率', type: 'line',
+      name: 'Kilitlenme sıklığı', type: 'line',
       data: data.deadlocksPerSec,
       connectNulls: false, showSymbol: false,
       lineStyle: { color: CHART_COLORS.primary },
@@ -152,11 +153,11 @@ async function loadFingerprints() {
 }
 
 const fpColumns = [
-  { title: '死锁形态（涉及对象）', key: 'objects' },
-  { title: '牺牲方', key: 'victim' , width: 240 },
-  { title: '发生次数', dataIndex: 'count', width: 90 },
-  { title: '首次发生', key: 'first', width: TIME_COL_W },
-  { title: '最近发生', key: 'last', width: TIME_COL_W },
+  { title: 'Kilitlenme deseni (ilgili nesneler)', key: 'objects' },
+  { title: 'Kurban', key: 'victim' , width: 240 },
+  { title: 'Tekrar sayısı', dataIndex: 'count', width: 90 },
+  { title: 'İlk görülme', key: 'first', width: TIME_COL_W },
+  { title: 'Son görülme', key: 'last', width: TIME_COL_W },
 ]
 
 // ---------- 列表过滤（锁类型/对象名/登录名/主机名 + 归并卡点击的指纹） ----------
@@ -170,11 +171,11 @@ const loginOptions = ref<string[]>([])
 const hostOptions = ref<string[]>([])
 
 const LOCK_TYPE_OPTIONS = [
-  { value: 'keylock', label: 'KEY 锁' },
-  { value: 'objectlock', label: 'OBJECT 锁' },
-  { value: 'pagelock', label: 'PAGE 锁' },
-  { value: 'ridlock', label: 'RID 锁' },
-  { value: 'other', label: '其他' },
+  { value: 'keylock', label: 'KEY kilidi' },
+  { value: 'objectlock', label: 'OBJECT kilidi' },
+  { value: 'pagelock', label: 'PAGE kilidi' },
+  { value: 'ridlock', label: 'RID kilidi' },
+  { value: 'other', label: 'Diğer' },
 ]
 
 async function loadFilterOptions() {
@@ -255,11 +256,11 @@ const VICTIM_COL_W = 240
 const OBJECTS_COL_W = 520
 const columns = [
   { title: '#', key: 'seq', width: 48 },
-  { title: '死锁时间', key: 'time', width: TIME_COL_W },
-  { title: '牺牲进程', key: 'victim', width: VICTIM_COL_W },
-  { title: '参与方', dataIndex: 'processCount', width: 70 },
-  { title: '涉及对象', key: 'objects', width: OBJECTS_COL_W },
-  { title: '操作', key: 'op', width: 60 },
+  { title: 'Kilitlenme zamanı', key: 'time', width: TIME_COL_W },
+  { title: 'Kurban işlem', key: 'victim', width: VICTIM_COL_W },
+  { title: 'Taraflar', dataIndex: 'processCount', width: 70 },
+  { title: 'İlgili nesneler', key: 'objects', width: OBJECTS_COL_W },
+  { title: 'İşlemler', key: 'op', width: 60 },
 ]
 
 // ---------- 展开：SPID 行级明细（阿里云口径 14 列；Database 列不做——XE 只有库 id 无库名） ----------
@@ -275,7 +276,7 @@ async function onExpandChange(keys: (number | string)[]) {
 
 /** 资源类型 → 中文描述（等待资源描述列） */
 function typeDesc(t: string) {
-  return ({ keylock: 'KEY 锁', objectlock: 'OBJECT 锁', pagelock: 'PAGE 锁', ridlock: 'RID 锁' } as Record<string, string>)[t.toLowerCase()] ?? t
+  return ({ keylock: 'KEY kilidi', objectlock: 'OBJECT kilidi', pagelock: 'PAGE kilidi', ridlock: 'RID kilidi' } as Record<string, string>)[t.toLowerCase()] ?? t
 }
 
 interface ProcRow {
@@ -307,28 +308,28 @@ function procRows(detail: DeadlockDetail): ProcRow[] {
 }
 
 function resText(list: DeadlockResource[]) {
-  return list.map(r => r.display).join(' ｜ ') || '-'
+  return list.map(r => r.display).join('  |  ') || '-'
 }
 
 function waitDesc(row: ProcRow) {
-  return [...new Set(row.requested.map(r => typeDesc(r.resourceType)))].join(' ｜ ') || '-'
+  return [...new Set(row.requested.map(r => typeDesc(r.resourceType)))].join('  |  ') || '-'
 }
 
 const procColumns = [
-  { title: '事务开始', key: 'lastTranStarted', width: TIME_COL_W },
+  { title: 'İşlem başlangıcı', key: 'lastTranStarted', width: TIME_COL_W },
   { title: 'SPID', dataIndex: 'spid', width: 55 },
-  { title: '牺牲方', key: 'isVictim', width: 60 },
-  { title: '日志(KB)', dataIndex: 'logUsed', width: 90 },
-  { title: '锁模式', dataIndex: 'lockMode', width: 70 },
-  { title: '等待资源描述', key: 'waitResourceDesc', width: 125 },
-  { title: '持有对象', key: 'objectOwned', width: 180 },
-  { title: '申请对象', key: 'objectRequested', width: 180 },
-  { title: '等待资源', dataIndex: 'waitResource', width: 180 },
-  { title: '主机名', dataIndex: 'hostName', width: 95 },
-  { title: '登录名', dataIndex: 'loginName', width: 90 },
-  { title: '状态', dataIndex: 'status', width: 80 },
-  { title: '应用程序', dataIndex: 'clientApp', width: 105 },
-  { title: 'SQL 文本', key: 'sqlText', width: 260 },
+  { title: 'Kurban', key: 'isVictim', width: 60 },
+  { title: 'Günlük (KB)', dataIndex: 'logUsed', width: 90 },
+  { title: 'Kilit modu', dataIndex: 'lockMode', width: 70 },
+  { title: 'Beklenen kaynak açıklaması', key: 'waitResourceDesc', width: 125 },
+  { title: 'Tutulan nesne', key: 'objectOwned', width: 180 },
+  { title: 'İstenen nesne', key: 'objectRequested', width: 180 },
+  { title: 'Beklenen kaynak', dataIndex: 'waitResource', width: 180 },
+  { title: 'Sunucu adı', dataIndex: 'hostName', width: 95 },
+  { title: 'Kullanıcı adı', dataIndex: 'loginName', width: 90 },
+  { title: 'Durum', dataIndex: 'status', width: 80 },
+  { title: 'Uygulama', dataIndex: 'clientApp', width: 105 },
+  { title: 'SQL metni', key: 'sqlText', width: 260 },
 ]
 
 function procRowClass(record: ProcRow) {
@@ -355,21 +356,21 @@ onBeforeUnmount(() => {
 <template>
   <div class="page">
     <!-- 引擎守卫：事件与趋势数据源皆无的引擎整页空态（正常入口已被侧栏菜单隐藏，此为深链兜底） -->
-    <a-empty v-if="!hasEvents && !hasTrendOnly" description="该引擎无死锁数据源" style="padding: 48px 0" />
+    <a-empty v-if="!hasEvents && !hasTrendOnly" description="Bu motor kilitlenme verisi sağlamıyor." style="padding: 48px 0" />
     <a-card v-else>
       <!-- 工具栏（实例在顶栏全局选择） -->
       <div class="toolbar" style="margin-bottom: 12px">
-        <span>时间：</span>
+        <span>Zaman</span>
         <a-select :value="rangeKey" style="width: 140px" :options="rangeOptions" @change="onPresetChange" />
         <a-range-picker
           v-model:value="customRange"
           show-time
-          format="YYYY-MM-DD HH:mm"
-          :placeholder="['开始时间', '结束时间']"
+          :format="tr.date.minute"
+          :placeholder="['Başlangıç', 'Bitiş']"
           :disabled-date="disabledDate"
           @change="onCustomChange"
         />
-        <a-button type="primary" @click="load">刷新</a-button>
+        <a-button type="primary" @click="load">Yenile</a-button>
       </div>
 
       <!-- 趋势-only 降级形态（无事件明细数据源的引擎）：死锁速率趋势（指标序列聚合，不伪造事件计数）。
@@ -377,9 +378,9 @@ onBeforeUnmount(() => {
            Vue 3.5 片段 diff 错位（归并卡位置渲染出主表列头+残影，实测 5200 生产构建），div 包裹为最保守结构 -->
       <div v-if="!hasEvents">
         <div style="display: flex; align-items: baseline; margin-bottom: 4px">
-          <span style="font-weight: 600">死锁趋势</span>
+          <span style="font-weight: 600">Kilitlenme trendi</span>
           <span class="text-tertiary" style="margin-left: 12px; font-size: 12px">
-            该引擎无死锁事件明细数据源，展示实例指标采样的死锁速率聚合{{ rateAvg != null ? `（窗口均值 ${rateAvg.toFixed(4)} 次/秒）` : '' }}
+            Bu motor ayrıntılı kilitlenme olayı verisi sağlamıyor. Grafik, örnek metriklerinden hesaplanan olay sıklığını gösterir.{{ rateAvg != null ? `(Pencere ortalaması ${fmtFixed(rateAvg, 4)} olay/sn)` : '' }}
           </span>
         </div>
         <div ref="rateEl" style="height: 260px"></div>
@@ -390,9 +391,9 @@ onBeforeUnmount(() => {
 
       <!-- 死锁趋势（锁资源类型分色） -->
       <div style="display: flex; align-items: baseline; margin-bottom: 4px">
-        <span style="font-weight: 600">死锁趋势</span>
+        <span style="font-weight: 600">Kilitlenme trendi</span>
         <span class="text-tertiary" style="margin-left: 12px; font-size: 12px">
-          死锁总数：{{ trendTotal.toLocaleString() }} 次
+          Toplam kilitlenme {{ fmtNum(trendTotal) }} kez
         </span>
       </div>
       <div ref="trendEl" style="height: 200px; margin-bottom: 12px"></div>
@@ -400,8 +401,8 @@ onBeforeUnmount(() => {
       <!-- 相似死锁归并 TOP（指纹归并） -->
       <template v-if="fingerprints.length">
         <div style="display: flex; align-items: baseline; margin-bottom: 4px">
-          <span style="font-weight: 600">相似死锁归并</span>
-          <span class="text-tertiary" style="margin-left: 12px; font-size: 12px">同构死锁（相同加锁冲突形态）合并计数，点击行按该形态过滤下方列表</span>
+          <span style="font-weight: 600">Benzer kilitlenmeler</span>
+          <span class="text-tertiary" style="margin-left: 12px; font-size: 12px">Aynı kilit çakışması desenine sahip olaylar birlikte sayılır. Listeyi desene göre süzmek için satıra tıklayın.</span>
         </div>
         <a-table
           class="fp-table"
@@ -416,10 +417,10 @@ onBeforeUnmount(() => {
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'objects'">
-              <EllipsisText :text="record.objects" viewer-title="死锁形态（涉及对象）" mono />
+              <EllipsisText :text="record.objects" viewer-title="Kilitlenme deseni (ilgili nesneler)" mono />
             </template>
             <template v-else-if="column.key === 'victim'">
-              <span style="color: var(--text-secondary)"><EllipsisText :text="record.victimSummary" viewer-title="牺牲方" /></span>
+              <span style="color: var(--text-secondary)"><EllipsisText :text="record.victimSummary" viewer-title="Kurban" /></span>
             </template>
             <template v-else-if="column.key === 'first'">
               {{ fmtTime(record.firstTimeUtc) }}
@@ -433,45 +434,45 @@ onBeforeUnmount(() => {
 
       <!-- 列表过滤（只作用下方列表；归并卡点击带入的指纹也在此提示） -->
       <div class="toolbar" style="margin-bottom: 12px">
-        <span>锁类型：</span>
+        <span>Kilit türü</span>
         <a-select
           v-model:value="lockType"
           style="width: 120px"
-          placeholder="锁类型"
+          placeholder="Kilit türü"
           allow-clear
-          :options="[{ value: '', label: '全部' }, ...LOCK_TYPE_OPTIONS]"
+          :options="[{ value: '', label: 'Tümü' }, ...LOCK_TYPE_OPTIONS]"
           @change="search"
         />
-        <span>登录名：</span>
+        <span>Kullanıcı adı</span>
         <a-select
           v-model:value="loginName"
           style="width: 150px"
-          placeholder="登录名"
+          placeholder="Kullanıcı adı"
           allow-clear
           show-search
-          :options="[{ value: '', label: '全部' }, ...loginOptions.map(v => ({ value: v, label: v }))]"
+          :options="[{ value: '', label: 'Tümü' }, ...loginOptions.map(v => ({ value: v, label: v }))]"
           @change="search"
         />
-        <span>主机名：</span>
+        <span>Sunucu adı</span>
         <a-select
           v-model:value="hostName"
           style="width: 160px"
-          placeholder="主机名"
+          placeholder="Sunucu adı"
           allow-clear
           show-search
-          :options="[{ value: '', label: '全部' }, ...hostOptions.map(v => ({ value: v, label: v }))]"
+          :options="[{ value: '', label: 'Tümü' }, ...hostOptions.map(v => ({ value: v, label: v }))]"
           @change="search"
         />
         <a-input-search
           v-model:value="objectName"
           style="width: 200px"
-          placeholder="涉及对象（模糊）"
+          placeholder="Nesne adı içerir"
           allow-clear
           @search="search"
           @change="(_e: any) => objectName === '' && search()"
         />
         <a-tag v-if="fingerprintFilter" color="blue" closable @close.prevent="clearFingerprint">
-          按死锁形态过滤：{{ fingerprints.find(f => f.fingerprint === fingerprintFilter)?.objects || fingerprintFilter }}
+          Desene göre filtre:{{ fingerprints.find(f => f.fingerprint === fingerprintFilter)?.objects || fingerprintFilter }}
         </a-tag>
       </div>
 
@@ -491,7 +492,7 @@ onBeforeUnmount(() => {
           pageSize: query.limit,
           total,
           showSizeChanger: true,
-          showTotal: (t: number) => `共 ${t} 条`,
+          showTotal: (t: number) => `Toplam ${t} kayıt`,
         }"
         @change="onPageChange"
         @expand="(_e: boolean, r: DeadlockListItem) => onExpandChange(_e ? [...expandedRowKeys, r.id] : expandedRowKeys.filter(k => k !== r.id))"
@@ -504,15 +505,15 @@ onBeforeUnmount(() => {
             {{ fmtTime(record.eventTimeUtc) }}
           </template>
           <template v-else-if="column.key === 'victim'">
-            <a-tag color="red">牺牲 {{ record.victimSpids }}</a-tag>
+            <a-tag color="red">Kurban {{ record.victimSpids }}</a-tag>
             <!-- 摘要与 tag 同格并排：内联 max-width 强制截断（同 sqlText 列，列宽不自解析） -->
-            <span style="color: var(--text-secondary)">　<EllipsisText :text="record.victimSummary" viewer-title="牺牲进程" style="max-width: 140px" /></span>
+            <span style="color: var(--text-secondary)"> <EllipsisText :text="record.victimSummary" viewer-title="Kurban işlem" style="max-width: 140px" /></span>
           </template>
           <template v-else-if="column.key === 'objects'">
-            <EllipsisText :text="record.objects" viewer-title="涉及对象" mono />
+            <EllipsisText :text="record.objects" viewer-title="İlgili nesneler" mono />
           </template>
           <template v-else-if="column.key === 'op'">
-            <a-button size="small" type="link" @click="openDetail(record.id)">详情</a-button>
+            <a-button size="small" type="link" @click="openDetail(record.id)">Ayrıntılar</a-button>
           </template>
         </template>
 
@@ -534,36 +535,36 @@ onBeforeUnmount(() => {
                   {{ fmtTime(proc.lastTranStartedUtc) }}
                 </template>
                 <template v-else-if="column.key === 'waitResource'">
-                  <EllipsisText :text="proc.waitResource" viewer-title="等待资源" mono />
+                  <EllipsisText :text="proc.waitResource" viewer-title="Beklenen kaynak" mono />
                 </template>
                 <template v-else-if="column.key === 'hostName'">
-                  <EllipsisText :text="proc.hostName" viewer-title="主机名" />
+                  <EllipsisText :text="proc.hostName" viewer-title="Sunucu adı" />
                 </template>
                 <template v-else-if="column.key === 'loginName'">
-                  <EllipsisText :text="proc.loginName" viewer-title="登录名" />
+                  <EllipsisText :text="proc.loginName" viewer-title="Kullanıcı adı" />
                 </template>
                 <template v-else-if="column.key === 'status'">
-                  <EllipsisText :text="proc.status" viewer-title="状态" />
+                  <EllipsisText :text="proc.status" viewer-title="Durum" />
                 </template>
                 <template v-else-if="column.key === 'clientApp'">
-                  <EllipsisText :text="proc.clientApp" viewer-title="应用程序" />
+                  <EllipsisText :text="proc.clientApp" viewer-title="Uygulama" />
                 </template>
                 <template v-else-if="column.key === 'isVictim'">
-                  <a-tag v-if="proc.isVictim" color="red">牺牲</a-tag>
+                  <a-tag v-if="proc.isVictim" color="red">Kurban</a-tag>
                   <span v-else class="text-disabled">-</span>
                 </template>
                 <template v-else-if="column.key === 'waitResourceDesc'">
                   {{ waitDesc(proc) }}
                 </template>
                 <template v-else-if="column.key === 'objectOwned'">
-                  <EllipsisText :text="resText(proc.owned)" viewer-title="持有对象" mono />
+                  <EllipsisText :text="resText(proc.owned)" viewer-title="Tutulan nesne" mono />
                 </template>
                 <template v-else-if="column.key === 'objectRequested'">
-                  <EllipsisText :text="resText(proc.requested)" viewer-title="申请对象" mono />
+                  <EllipsisText :text="resText(proc.requested)" viewer-title="İstenen nesne" mono />
                 </template>
                 <template v-else-if="column.key === 'sqlText'">
                   <!-- 内联 max-width 强制截断：不依赖嵌套展开表 td 宽度解析，点击弹全文 -->
-                  <EllipsisText :text="proc.inputBuf" viewer-title="SQL 文本（inputbuf）" mono style="max-width: 236px" />
+                  <EllipsisText :text="proc.inputBuf" viewer-title="SQL metni (inputbuf)" mono style="max-width: 236px" />
                 </template>
               </template>
             </a-table>

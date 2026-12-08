@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { message } from 'ant-design-vue'
+import { tr } from '../locales/tr'
 
 /** 后端统一响应结构（对应 DBPilot.Abstractions.ApiResponse） */
 export interface ApiBody<T = unknown> {
@@ -17,7 +18,7 @@ http.interceptors.response.use(
   (response) => {
     const body = response.data as ApiBody
     if (body && typeof body.code === 'number' && body.code !== 0) {
-      message.error(body.message || '请求失败')
+      message.error(body.message || tr.requestFailed)
       return Promise.reject(new Error(body.message))
     }
     return response
@@ -36,7 +37,10 @@ http.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    const msg = error?.response?.data?.message || error.message || '网络异常'
+    const msg = error?.response?.data?.message
+      || (status === 400 ? tr.invalidRequest
+        : status ? tr.requestFailed
+          : error?.code === 'ECONNABORTED' ? tr.requestTimeout : tr.networkError)
     message.error(msg)
     return Promise.reject(error)
   },

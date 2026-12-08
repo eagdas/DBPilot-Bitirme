@@ -51,7 +51,10 @@ if ($CopyPassword) {
 }
 
 $sdk = Join-Path $validation 'tools/dotnet-10.0.404/dotnet.exe'
-$app = Join-Path $validation 'artifacts/bin/DBPilot.Sample.Sqlite/debug/DBPilot.Sample.Sqlite.dll'
+$sample = 'bin/DBPilot.Sample.Sqlite/debug/DBPilot.Sample.Sqlite.dll'
+$localizedApp = Join-Path $validation "artifacts-stage3a/$sample"
+$baselineApp = Join-Path $validation "artifacts/$sample"
+$app = if (Test-Path -LiteralPath $localizedApp) { $localizedApp } else { $baselineApp }
 if (-not (Test-Path -LiteralPath $sdk) -or -not (Test-Path -LiteralPath $app)) {
     throw 'The Stage 1 portable SDK and compiled SQLite sample are required.'
 }
@@ -61,7 +64,8 @@ if ($listeners.Port -contains 5275) {
     if (-not $Restart -or -not (Test-Path -LiteralPath $pidPath)) { throw 'TCP port 5275 is already in use.' }
     $previousId = [int](Get-Content -LiteralPath $pidPath)
     $previous = Get-CimInstance Win32_Process -Filter "ProcessId=$previousId"
-    if (-not $previous -or $previous.ExecutablePath -ne $sdk -or $previous.CommandLine -notlike "*$app*--urls $url*") {
+    $knownApp = @($localizedApp, $baselineApp) | Where-Object { $previous.CommandLine -like "*$_*--urls $url*" }
+    if (-not $previous -or $previous.ExecutablePath -ne $sdk -or -not $knownApp) {
         throw 'The process recorded for port 5275 is not this DBPilot panel.'
     }
     $previousProcess = Get-Process -Id $previousId
@@ -108,11 +112,12 @@ $stdout = Join-Path $runtime "panel-$launchId.log"
 $stderr = Join-Path $runtime "panel-$launchId.error.log"
 $launchArguments = @('"' + $app + '"', '--urls', $url)
 if ($LabCollectors) {
-    foreach ($job in 'SessionSample','SampleFlush','TopSqlDelta','Deadlock','SlowSql','Housekeeping','QueryPlan') {
+    foreach ($job in 'SessionSample','SampleFlush','Deadlock','SlowSql','Housekeeping','QueryPlan') {
         $launchArguments += "--DBPilot:Jobs:$job="
     }
     $launchArguments += '"--DBPilot:Jobs:IndexSnapshot=0 10 3 * * ?"'
     $launchArguments += '"--DBPilot:Jobs:InstanceMetrics=0/10 * * * * ?"'
+    $launchArguments += '"--DBPilot:Jobs:TopSqlDelta=0 * * * * ?"'
 }
 $process = Start-Process -FilePath $sdk -ArgumentList $launchArguments `
     -WorkingDirectory $runtime -RedirectStandardOutput $stdout -RedirectStandardError $stderr -WindowStyle Hidden -PassThru
@@ -139,7 +144,10 @@ try {
     if ($instances.code -ne 0) { throw 'The SQLite-backed instance list could not be verified.' }
 
     Set-Content -LiteralPath $pidPath -Value $process.Id -Encoding ASCII
-    [pscustomobject]@{ Url = "$url/login"; Username = $username; ProcessId = $process.Id; RegisteredInstances = $instances.data.total }
+    [pscustomobject]@{
+        Url = "$url/login"; Username = $username; ProcessId = $process.Id
+        RegisteredInstances = $instances.data.total; ApplicationPath = $app
+    }
 }
 catch {
     if (-not $process.HasExited) { Stop-Process -Id $process.Id -ErrorAction SilentlyContinue }

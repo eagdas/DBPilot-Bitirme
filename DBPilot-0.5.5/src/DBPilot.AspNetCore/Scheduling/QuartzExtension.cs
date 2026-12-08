@@ -58,7 +58,7 @@ public static class QuartzExtension
         {
             if (!JobTypes.ContainsKey(name))
             {
-                Log.Information("DBPilot:Jobs 配置项 {Name} 无对应 Job 实现，忽略（检查拼写，或先在 JobTypes 登记）", name);
+                Log.Information("DBPilot:Jobs altında {Name} için iş tanımı bulunamadı. Ayarı veya JobTypes kaydını kontrol edin.", name);
                 continue;
             }
             if (string.IsNullOrWhiteSpace(cron))
@@ -113,11 +113,11 @@ public static class QuartzExtension
         if (registered.Count > 0)
         {
             services.AddQuartzHostedService(o => o.WaitForJobsToComplete = true);
-            Log.Information("Quartz 调度器已注册 Job：{Jobs}", string.Join(", ", registered));
+            Log.Information("Quartz zamanlayıcısına kaydedilen işler: {Jobs}", string.Join(", ", registered));
         }
         else
         {
-            Log.Warning("DBPilot:Jobs 合并后无已实现的 Job，调度器未启动");
+            Log.Warning("DBPilot:Jobs birleştirildiğinde uygulanabilir iş kalmadı. Zamanlayıcı başlatılmadı.");
         }
 
         return services;

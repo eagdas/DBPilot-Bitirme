@@ -8,7 +8,7 @@ defineProps<{
 <template>
   <div class="page-placeholder">
     <h2 class="title">{{ title }}</h2>
-    <a-empty :description="description ?? '功能开发中，敬请期待'" />
+    <a-empty :description="description ?? 'Bu özellik geliştiriliyor.'" />
   </div>
 </template>
 

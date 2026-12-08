@@ -25,7 +25,7 @@ public class QueryPlanQueryService(IServiceProvider sp, IPlatformDialect dialect
         var dbc = sp.GetService<DbContext>();
         if (dbc is null) return ServiceResult<PlanVersionsResult>.Failed(InstanceConfigResolver.DbNotConfigured);
         if (fingerprint.IsNullOrWhiteSpace())
-            return ServiceResult<PlanVersionsResult>.Failed("fingerprint 不能为空");
+            return ServiceResult<PlanVersionsResult>.Failed("Parmak izi boş olamaz.");
 
         var reject = await InstanceConfigResolver.RejectUnsupportedAsync(dbc, registry, instanceId, DbpilotFeatures.QueryPlanSnapshot);
         if (reject != null) return ServiceResult<PlanVersionsResult>.Failed(reject);
@@ -57,7 +57,7 @@ public class QueryPlanQueryService(IServiceProvider sp, IPlatformDialect dialect
         }
         catch (Exception ex)
         {
-            return ServiceResult<PlanVersionsResult>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<PlanVersionsResult>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
     }
 
@@ -90,7 +90,7 @@ public class QueryPlanQueryService(IServiceProvider sp, IPlatformDialect dialect
         }
         catch (Exception ex)
         {
-            return ServiceResult<string?>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<string?>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
     }
 
@@ -121,7 +121,7 @@ public class QueryPlanQueryService(IServiceProvider sp, IPlatformDialect dialect
         }
         catch (Exception ex)
         {
-            return ServiceResult<List<PlanChangeBoardItem>>.Failed($"查询失败：{ex.FriendlyMessage()}");
+            return ServiceResult<List<PlanChangeBoardItem>>.Failed($"Sorgu başarısız: {ex.FriendlyMessage()}");
         }
     }
 

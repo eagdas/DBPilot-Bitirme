@@ -92,10 +92,10 @@ public static class ProviderRegistryExtensions
     public static IServiceCollection AddDbpilotEngine(this IServiceCollection services, Type providerType)
     {
         if (!typeof(IDatabaseProvider).IsAssignableFrom(providerType))
-            throw new InvalidOperationException($"{providerType.Name} 未实现 IDatabaseProvider");
+            throw new InvalidOperationException($"{providerType.Name}, IDatabaseProvider uygulamıyor.");
 
         var attr = providerType.GetCustomAttribute<DbpilotEngineAttribute>()
-            ?? throw new InvalidOperationException($"{providerType.Name} 缺少 [DbpilotEngine] 引擎标识特性");
+            ?? throw new InvalidOperationException($"{providerType.Name} üzerinde [DbpilotEngine] motor özniteliği eksik.");
 
         var capsAttr = providerType.GetCustomAttribute<DbpilotCapabilitiesAttribute>();
         var capabilities = new Dictionary<string, DbpilotCapabilityLevel>(StringComparer.OrdinalIgnoreCase);

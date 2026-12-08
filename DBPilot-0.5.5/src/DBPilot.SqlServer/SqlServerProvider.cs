@@ -70,14 +70,14 @@ public partial class SqlServerProvider : IDatabaseProvider
                     var login = cfg.LoginName;
                     result.MissingPermissions.Add(new MissingPermission
                     {
-                        Permission = $"业务库访问（{inaccessible.Count} 个库无该账号的用户映射）",
-                        Impact = $"索引诊断（缺失索引 / 使用率 / 碎片）无法进入这些库，对应数据不会出现在诊断结果：{string.Join("、", inaccessible.Select(d => $"[{d}]")).Sub(180)}",
+                        Permission = $"Kullanıcı veritabanı erişimi ({inaccessible.Count} veritabanında hesap eşlemesi yok)",
+                        Impact = $"İndeks teşhisi (eksik indeks, kullanım ve parçalanma) şu veritabanlarına erişemiyor: {string.Join("、", inaccessible.Select(d => $"[{d}]")).Sub(180)}",
                         FixScript = string.Join("\n", inaccessible.Take(5).Select(d => $"""
                             USE [{d}];
                             CREATE USER [{login}] FOR LOGIN [{login}];
                             GRANT VIEW DEFINITION TO [{login}];
                             GRANT VIEW DATABASE STATE TO [{login}];
-                            """)) + (inaccessible.Count > 5 ? $"\n-- 其余 {inaccessible.Count - 5} 个库同理" : ""),
+                            """)) + (inaccessible.Count > 5 ? $"\n-- Kalan {inaccessible.Count - 5} veritabanı için aynı denetim geçerlidir." : ""),
                     });
                 }
             }
@@ -111,7 +111,7 @@ public partial class SqlServerProvider : IDatabaseProvider
                 """;
 
             var row = CreateContext(cfg).SqlQuery<ProbeRow>(sql).FirstOrDefault()
-                      ?? throw new InvalidOperationException("版本探测无返回行");
+                      ?? throw new InvalidOperationException("Sürüm sorgusu satır döndürmedi.");
 
             var utcNow = DateTime.SpecifyKind(row.UtcNow, DateTimeKind.Utc);
             var meta = new InstanceMeta
@@ -610,7 +610,7 @@ public partial class SqlServerProvider : IDatabaseProvider
         try
         {
             if (string.IsNullOrEmpty(path))
-                throw new InvalidOperationException("XeFilePath 未配置，无法创建自建死锁 XE 会话");
+                throw new InvalidOperationException("Deadlock XE oturumunu oluşturmak için XeFilePath gereklidir.");
 
             // 幂等创建 + 启动（2008 目标名 asynchronous_file_target；路径单引号转义防注入）
             var safePath = SafeXePathLiteral(path);
@@ -701,7 +701,7 @@ public partial class SqlServerProvider : IDatabaseProvider
         {
             var path = cfg.XeFilePath?.Trim();
             if (string.IsNullOrEmpty(path))
-                throw new InvalidOperationException("XeFilePath 未配置，无法创建慢SQL XE 会话");
+                throw new InvalidOperationException("Yavaş sorgu XE oturumunu oluşturmak için XeFilePath gereklidir.");
 
             // 版本分支：2008/2008R2 目标名 asynchronous_file_target；2012+ event_file
             var target = cfg.MajorVersion >= 11 ? "event_file" : "asynchronous_file_target";
@@ -739,7 +739,7 @@ public partial class SqlServerProvider : IDatabaseProvider
         {
             var path = cfg.XeFilePath?.Trim();
             if (string.IsNullOrEmpty(path))
-                throw new InvalidOperationException("XeFilePath 未配置，无法读取慢SQL XE 文件");
+                throw new InvalidOperationException("Yavaş sorgu XE dosyasını okumak için XeFilePath gereklidir.");
             var filePattern = XeFilePattern(path, "DBPilot_SlowSql");
 
             var ctx = CreateContext(cfg);

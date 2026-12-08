@@ -14,7 +14,7 @@ namespace DBPilot.Core.Instances;
 /// </summary>
 public class InstanceService(IServiceProvider sp, AesGcmCrypto crypto, IDatabaseProvider provider) : IDepend
 {
-    private static string DbNotConfigured => InstanceConfigResolver.DbNotConfiguredFor("管理实例");
+    private static string DbNotConfigured => InstanceConfigResolver.DbNotConfiguredFor("örnek yönetimi");
 
     /// <summary>分页列表（keyword 匹配名称 / 主机）。</summary>
     public async Task<PageList<InstanceListItem>?> GetPageAsync(string? keyword, int page, int limit)
@@ -73,7 +73,7 @@ public class InstanceService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
         if (db is null) return ServiceResult<InstanceListItem>.Failed(DbNotConfigured);
 
         if (await db.Query<DbpilotInstance>().AnyAsync(x => x.Name == request.Name))
-            return ServiceResult<InstanceListItem>.Failed($"实例名称「{request.Name}」已存在");
+            return ServiceResult<InstanceListItem>.Failed($"«{request.Name}» adlı bir örnek zaten var.");
 
         var entity = new DbpilotInstance
         {
@@ -108,11 +108,11 @@ public class InstanceService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
         if (db is null) return ServiceResult<InstanceListItem>.Failed(DbNotConfigured);
 
         var entity = await db.Query<DbpilotInstance>().FirstOrDefaultAsync(x => x.Id == id);
-        if (entity is null) return ServiceResult<InstanceListItem>.Failed("实例不存在");
+        if (entity is null) return ServiceResult<InstanceListItem>.Failed("Örnek bulunamadı.");
 
         // 名称唯一性（排除自身）
         if (await db.Query<DbpilotInstance>().AnyAsync(x => x.Name == request.Name && x.Id != id))
-            return ServiceResult<InstanceListItem>.Failed($"实例名称「{request.Name}」已存在");
+            return ServiceResult<InstanceListItem>.Failed($"«{request.Name}» adlı bir örnek zaten var.");
 
         entity.Name = request.Name!.Trim();
         entity.Host = request.Host!.Trim();
@@ -147,15 +147,15 @@ public class InstanceService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
 
         var affected = await db.DeleteAsync<DbpilotInstance>(x => x.Id == id);
         return affected > 0
-            ? ServiceResult.Succeeded("已删除")
-            : ServiceResult.Failed("实例不存在");
+            ? ServiceResult.Succeeded("Silindi.")
+            : ServiceResult.Failed("Örnek bulunamadı.");
     }
 
     /// <summary>测试已保存实例（解密凭据），结果（含版本元数据刷新）写回 instance 表。引擎未注册时返回明确报错。</summary>
     public async Task<ServiceResult<ConnectionTestResult>> TestSavedAsync(int id)
     {
         var cfg = await GetConfigAsync(id);
-        if (cfg is null) return ServiceResult<ConnectionTestResult>.Failed("实例不存在或平台库未配置");
+        if (cfg is null) return ServiceResult<ConnectionTestResult>.Failed("Örnek bulunamadı veya platform veritabanı yapılandırılmadı.");
 
         ConnectionTestResult test;
         try
@@ -200,7 +200,7 @@ public class InstanceService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
     public async Task<ServiceResult<List<string>>> GetDatabasesAsync(int id)
     {
         var cfg = await GetConfigAsync(id);
-        if (cfg is null) return ServiceResult<List<string>>.Failed("实例不存在或平台库未配置");
+        if (cfg is null) return ServiceResult<List<string>>.Failed("Örnek bulunamadı veya platform veritabanı yapılandırılmadı.");
 
         try
         {
@@ -209,11 +209,11 @@ public class InstanceService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
         catch (DbpilotUnsupportedException ex)
         {
             // 引擎未注册（如只引了 SqlServer 包却接入 MySQL 实例）：原文透出，FriendlyMessage 会折叠成"服务器内部错误"
-            return ServiceResult<List<string>>.Failed($"获取库列表失败：{ex.Message}");
+            return ServiceResult<List<string>>.Failed($"Veritabanı listesi alınamadı: {ex.Message}");
         }
         catch (Exception ex)
         {
-            return ServiceResult<List<string>>.Failed($"获取库列表失败：{ex.FriendlyMessage()}");
+            return ServiceResult<List<string>>.Failed($"Veritabanı listesi alınamadı: {ex.FriendlyMessage()}");
         }
     }
 
@@ -243,7 +243,7 @@ public class InstanceService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
                 var meta = await provider.ProbeAsync(cfg);
                 entity.Status = 1;   // 在线
                 entity.LastError = test.MissingPermissions.Count > 0
-                    ? $"缺少权限：{string.Join("、", test.MissingPermissions.Select(p => p.Permission))}".Sub(500)
+                    ? $"Eksik izinler: {string.Join("、", test.MissingPermissions.Select(p => p.Permission))}".Sub(500)
                     : null;
                 entity.LastHeartbeat = DateTime.UtcNow;
                 entity.ServerVersion = meta.ProductVersion;
@@ -280,18 +280,18 @@ public class InstanceService(IServiceProvider sp, AesGcmCrypto crypto, IDatabase
 
     private static string? Validate(InstanceSaveRequest r, bool requirePassword)
     {
-        if (r.Name.IsNullOrWhiteSpace()) return "实例名称不能为空";
-        if (r.Name.Trim().Length > 100) return "实例名称过长（≤100 字符）";
-        if (r.Host.IsNullOrWhiteSpace()) return "主机地址不能为空";
-        if (r.Port is < 1 or > 65535) return "端口必须在 1~65535 之间";
-        if (r.LoginName.IsNullOrWhiteSpace()) return "登录名不能为空";
-        if (requirePassword && r.Password.IsNullOrEmpty()) return "密码不能为空";
-        if (r.Password?.Length > 128) return "密码过长（≤128 字符）";
-        if (r.SlowSqlThresholdMs is < 1 or > 600000) return "慢 SQL 阈值必须在 1~600000ms 之间";
-        if (r.BlockingThresholdSec is < 1 or > 3600) return "阻塞判定阈值必须在 1~3600s 之间";
-        if (r.CommandTimeoutSeconds is < 5 or > 86400) return "查询超时必须在 5~86400 秒之间";
+        if (r.Name.IsNullOrWhiteSpace()) return "Örnek adı boş olamaz.";
+        if (r.Name.Trim().Length > 100) return "Örnek adı en fazla 100 karakter olabilir.";
+        if (r.Host.IsNullOrWhiteSpace()) return "Sunucu adresi boş olamaz.";
+        if (r.Port is < 1 or > 65535) return "Port 1 ile 65535 arasında olmalıdır.";
+        if (r.LoginName.IsNullOrWhiteSpace()) return "Kullanıcı adı boş olamaz.";
+        if (requirePassword && r.Password.IsNullOrEmpty()) return "Parola boş olamaz.";
+        if (r.Password?.Length > 128) return "Parola en fazla 128 karakter olabilir.";
+        if (r.SlowSqlThresholdMs is < 1 or > 600000) return "Yavaş sorgu eşiği 1 ile 600.000 ms arasında olmalıdır.";
+        if (r.BlockingThresholdSec is < 1 or > 3600) return "Engelleme eşiği 1 ile 3.600 saniye arasında olmalıdır.";
+        if (r.CommandTimeoutSeconds is < 5 or > 86400) return "Sorgu zaman aşımı 5 ile 86.400 saniye arasında olmalıdır.";
         if (!r.Engine.IsNullOrWhiteSpace() && !DbpilotEngines.Known.Contains(NormalizeEngine(r.Engine)))
-            return $"不支持的引擎类型「{r.Engine.Trim()}」";
+            return $"Desteklenmeyen motor: «{r.Engine.Trim()}».";
         return null;
     }
 

@@ -19,7 +19,7 @@ public sealed class SqliteDialect : IPlatformDialect
         "minute" => $"strftime('%Y-%m-%d %H:%M:00', {column})",
         "hour"   => $"strftime('%Y-%m-%d %H:00:00', {column})",
         "day"    => $"strftime('%Y-%m-%d 00:00:00', {column})",
-        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "未知桶粒度"),
+        _ => throw new ArgumentOutOfRangeException(nameof(unit), unit, "Bilinmeyen örnekleme aralığı."),
     };
 
     public string DeadlockPageCountSql(string condSql) => $"""
