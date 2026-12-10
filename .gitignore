@@ -1,6 +1,12 @@
 /.dbpilot-validation/
 /.dbpilot-stage2/
 /.dbpilot-experiments/
+/.dbpilot-stage4a/
+/.dbpilot-stage4b/
+/.dbpilot-stage5a/
+/.dbpilot-stage5b/
+/.dbpilot-stage5b1/
+/.dbpilot-stage5b2/
 /.vs/
 *.zip
 

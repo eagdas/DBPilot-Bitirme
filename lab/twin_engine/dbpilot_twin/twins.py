@@ -1,26 +1,19 @@
 from contextlib import closing
-from dataclasses import asdict, dataclass
-from datetime import date, datetime
+from dataclasses import asdict, dataclass, replace
+from datetime import date, datetime, time
 from decimal import Decimal
 from hashlib import sha256
 import json
 import ntpath
 from time import perf_counter_ns
 
+from .profiles import ADVENTUREWORKS, require_profile
+from .profiles.lab import LAB, LAB_TABLES
+from .profiles.model import identifier
 from .safety import (
-    DATASET_PROPERTY, OWNER_PROPERTY, TWINS, SafetyError, Target, execute, lab_file,
+    CONFIRM_TWINS, CROSSOVER_TWINS, DATASET_PROPERTY, OWNER_PROPERTY, SCENARIO_TWINS, SCIENCE_TWINS, STABILITY_TWINS, SafetyError, Target, execute, lab_file,
     literal, owner_marker, require_context, require_owner, require_twin, rows, value,
 )
-
-
-INDEX = "IX_Orders_CustomerId_OrderDate"
-INDEX_DDL = f"CREATE INDEX {INDEX} ON dbo.Orders (CustomerId, OrderDate);"
-TABLES = {
-    "Customers": ("CustomerId",),
-    "Products": ("ProductId",),
-    "Orders": ("OrderId",),
-    "OrderDetails": ("OrderId", "LineNumber"),
-}
 
 
 @dataclass(frozen=True)
@@ -35,28 +28,63 @@ class Snapshot:
 
 
 def encode(value_):
-    if isinstance(value_, (datetime, date)):
+    if isinstance(value_, (datetime, date, time)):
         return value_.isoformat()
     if isinstance(value_, Decimal):
         return format(value_, "f")
+    if isinstance(value_, bytes):
+        return value_.hex()
     raise TypeError(type(value_).__name__)
 
 
-def snapshot(connection, target):
+def dataset_tables(connection, profile):
+    if profile is LAB:
+        version = value(connection, """
+            SELECT TRY_CONVERT(int, value) FROM sys.extended_properties
+            WHERE class=0 AND name=?
+            """, DATASET_PROPERTY)
+        if version != 1:
+            raise SafetyError("Sürüm 1 sentetik laboratuvar işareti bulunamadı.")
+        return [("dbo", name, keys) for name, keys in LAB_TABLES.items()]
+
+    if profile is not ADVENTUREWORKS or value(connection, "SELECT OBJECT_ID(N'dbo.AWBuildVersion', N'U')") is None:
+        raise SafetyError("AdventureWorks2022 şema işareti bulunamadı.")
+    if value(connection, "SELECT [Database Version] FROM dbo.AWBuildVersion") != "15.0.4280.7":
+        raise SafetyError("AdventureWorks örnek veri sürümü doğrulanamadı.")
+    tables = {}
+    for schema, name, key in rows(connection, """
+        SELECT s.name,t.name,c.name FROM sys.tables t JOIN sys.schemas s ON s.schema_id=t.schema_id
+        LEFT JOIN sys.indexes i ON i.object_id=t.object_id AND i.is_primary_key=1
+        LEFT JOIN sys.index_columns k ON k.object_id=i.object_id AND k.index_id=i.index_id AND k.key_ordinal>0
+        LEFT JOIN sys.columns c ON c.object_id=k.object_id AND c.column_id=k.column_id
+        WHERE t.is_ms_shipped=0 ORDER BY s.name,t.name,k.key_ordinal
+        """):
+        if key is None:
+            raise SafetyError(f"{schema}.{name} için kararlı birincil anahtar sırası bulunamadı.")
+        tables.setdefault((schema, name), []).append(key)
+    if ("Sales", "SalesOrderHeader") not in tables:
+        raise SafetyError("AdventureWorks sipariş şeması doğrulanamadı.")
+    return [(schema, name, keys) for (schema, name), keys in tables.items()]
+
+
+def snapshot(connection, target, profile=LAB):
+    require_profile(profile)
+    allowed = (profile.source, *profile.twins, *SCENARIO_TWINS[profile.source], *SCIENCE_TWINS[profile.source],
+               *STABILITY_TWINS[profile.source], *CROSSOVER_TWINS[profile.source])
+    if profile is LAB:
+        allowed += CONFIRM_TWINS
+    if not isinstance(target, Target) or target not in allowed:
+        raise SafetyError("Veritabanı seçilen veri profiline ait değil.")
     require_context(connection, target)
-    version = value(connection, """
-        SELECT TRY_CONVERT(int, value) FROM sys.extended_properties
-        WHERE class = 0 AND name = ?
-        """, DATASET_PROPERTY)
-    if version != 1:
-        raise SafetyError("Sürüm 1 sentetik laboratuvar işareti bulunamadı.")
+    tables = dataset_tables(connection, profile)
 
     counts = {}
     schema = []
     indexes = []
-    for table, keys in TABLES.items():
-        table_name = "dbo." + table
-        schema.extend((table, *tuple(row)) for row in rows(connection, """
+    for schema_name, name, keys in tables:
+        table = name if profile is LAB else f"{schema_name}.{name}"
+        table_name = f"{identifier(schema_name)}.{identifier(name)}"
+        columns = rows(connection, """
             SELECT c.column_id, c.name, TYPE_NAME(c.user_type_id), c.max_length,
                    c.precision, c.scale, c.is_nullable, c.collation_name,
                    c.is_identity, c.is_computed, dc.definition, cc.definition
@@ -64,7 +92,8 @@ def snapshot(connection, target):
             LEFT JOIN sys.default_constraints dc ON c.default_object_id = dc.object_id
             LEFT JOIN sys.computed_columns cc ON cc.object_id = c.object_id AND cc.column_id = c.column_id
             WHERE c.object_id = OBJECT_ID(?) ORDER BY c.column_id
-            """, table_name))
+            """, table_name)
+        schema.extend((table, *tuple(row)) for row in columns)
         schema.extend((table, "CHECK", *tuple(row)) for row in rows(connection, """
             SELECT name, definition, is_disabled, is_not_trusted FROM sys.check_constraints
             WHERE parent_object_id=OBJECT_ID(?) ORDER BY name
@@ -85,10 +114,24 @@ def snapshot(connection, target):
                  ON i.object_id=ic.object_id AND i.index_id=ic.index_id
             WHERE i.object_id=OBJECT_ID(?) ORDER BY i.name, ic.index_column_id
             """, table_name))
+        if profile is ADVENTUREWORKS:
+            schema.extend((table, "IDENTITY", *tuple(row)) for row in rows(connection, """
+                SELECT name,CONVERT(nvarchar(128),seed_value),CONVERT(nvarchar(128),increment_value),
+                       CONVERT(nvarchar(128),last_value),is_not_for_replication
+                FROM sys.identity_columns WHERE object_id=OBJECT_ID(?) ORDER BY column_id
+                """, table_name))
+            schema.extend((table, "TRIGGER", *tuple(row)) for row in rows(connection, """
+                SELECT name,is_disabled,is_instead_of_trigger,OBJECT_DEFINITION(object_id)
+                FROM sys.triggers WHERE parent_id=OBJECT_ID(?) ORDER BY name
+                """, table_name))
         digest = sha256()
         count = 0
+        projection = ", ".join(
+            f"CONVERT(varbinary(max),{identifier(column)})" if datatype in {"geography", "geometry", "hierarchyid"}
+            else identifier(column) for _, column, datatype, *_ in columns
+        )
         with closing(connection.cursor()) as cursor:
-            cursor.execute(f"SELECT * FROM dbo.[{table}] ORDER BY " + ", ".join(f"[{key}]" for key in keys))
+            cursor.execute(f"SELECT {projection} FROM {table_name} ORDER BY " + ", ".join(map(identifier, keys)))
             while batch := cursor.fetchmany(2048):
                 for row in batch:
                     digest.update(json.dumps(tuple(row), ensure_ascii=False, default=encode, separators=(",", ":")).encode("utf-8"))
@@ -122,17 +165,20 @@ def preflight(lab, master, target, owner):
             raise SafetyError(f"{target.value} çevrimiçi değil. Geri yükleme yapılmadı.")
         with lab.session(target) as connection:
             require_owner(connection, target, owner)
-        actual = {row[0]: ntpath.normcase(ntpath.normpath(row[1])) for row in rows(master, """
+        files = rows(master, """
             SELECT type, physical_name FROM sys.master_files WHERE database_id=DB_ID(?)
-            """, target.value)}
+            """, target.value)
+        actual = {kind: ntpath.normcase(ntpath.normpath(path)) for kind, path in files}
         expected = {kind: ntpath.normcase(ntpath.normpath(file)) for kind, file in destinations.items()}
-        if actual != expected:
+        if len(files) != len(destinations) or actual != expected:
             raise SafetyError(f"{target.value} fiziksel dosyaları deney sahipliğiyle eşleşmiyor.")
     for filename in destinations.values():
         if rows(master, """
             SELECT 1 FROM sys.master_files WHERE physical_name = ? AND DB_NAME(database_id) <> ?
             """, filename, target.value):
             raise SafetyError("Geri yükleme dosyası başka bir veritabanına ait.")
+        if not status and value(master, "SELECT file_exists FROM sys.dm_os_file_exists(?)", filename):
+            raise SafetyError("Yeni ikiz için ayrılan dosya yolu zaten mevcut.")
     return destinations, bool(status)
 
 
@@ -165,14 +211,29 @@ def restore_twin(lab, master, target, owner, backup, logical):
     return "üzerine_geri_yüklendi" if existing else "oluşturuldu"
 
 
-def prepare(lab, master, owner, run_id, record):
+def prepare(lab, master, owner, run_id, record, profile=LAB, *, scenario=False, confirmation=False, scientific=False,
+            stability=False, crossover=False):
+    require_profile(profile)
+    if sum((scenario, confirmation, scientific, stability, crossover)) > 1:
+        raise SafetyError("Bir hazırlıkta yalnız bir ikiz çifti seçilebilir.")
+    if confirmation and (scenario or profile is not LAB):
+        raise SafetyError("Doğrulama ikizleri yalnızca DBPilot_Lab profiline ayrılmıştır.")
+    targets = SCENARIO_TWINS[profile.source] if scenario else profile.twins
+    if confirmation:
+        targets = CONFIRM_TWINS
+    if scientific:
+        targets = SCIENCE_TWINS[profile.source]
+    if stability:
+        targets = STABILITY_TWINS[profile.source]
+    if crossover:
+        targets = CROSSOVER_TWINS[profile.source]
     record["stage"] = "kaynak_doğrulaması"
-    with lab.session(Target.SOURCE) as connection:
-        source = snapshot(connection, Target.SOURCE)
-    if any(row[1] == INDEX for row in source.indexes):
+    with lab.session(profile.source) as connection:
+        source = snapshot(connection, profile.source, profile)
+    if any(row[1] == profile.index.name for row in source.indexes):
         raise SafetyError("Kaynak veritabanında deney indeksi zaten mevcut.")
     record["source_before"] = source.export()
-    for target in TWINS:
+    for target in targets:
         preflight(lab, master, target, owner)
 
     directory = value(master, "SELECT CONVERT(nvarchar(4000), SERVERPROPERTY('InstanceDefaultBackupPath'))")
@@ -180,12 +241,12 @@ def prepare(lab, master, owner, run_id, record):
     require_context(master, Target.MASTER)
     master.timeout = 120
     record["stage"] = "yedekleme"
-    execute(master, f"BACKUP DATABASE [DBPilot_Lab] TO DISK = {literal(backup)} WITH COPY_ONLY, CHECKSUM;")
+    execute(master, f"BACKUP DATABASE {identifier(profile.source.value)} TO DISK = {literal(backup)} WITH COPY_ONLY, CHECKSUM;")
     record["backup"] = {"file": backup, "copy_only": True, "checksum": True}
     header = named_rows(master, f"RESTORE HEADERONLY FROM DISK = {literal(backup)}")
     if len(header) != 1 or any(
         header[0][field] != expected for field, expected in (
-            ("databasename", Target.SOURCE.value), ("backuptype", 1),
+            ("databasename", profile.source.value), ("backuptype", 1),
             ("iscopyonly", True), ("hasbackupchecksums", True),
         )
     ):
@@ -199,12 +260,12 @@ def prepare(lab, master, owner, run_id, record):
 
     record["restore"] = {}
     record["initial"] = {}
-    for target in TWINS:
+    for target in targets:
         record["stage"] = f"geri_yükleme/{target.value}"
         record["restore"][target.value] = restore_twin(lab, master, target, owner, backup, logical)
         record["stage"] = f"eşdeğerlik/{target.value}"
         with lab.session(target) as connection:
-            restored = snapshot(connection, target)
+            restored = snapshot(connection, target, profile)
         record["initial"][target.value] = restored.export()
         if source != restored:
             raise SafetyError(f"{target.value} veri, şema, ayar veya indeks açısından kaynakla eşleşmiyor.")
@@ -213,19 +274,39 @@ def prepare(lab, master, owner, run_id, record):
     return source
 
 
-def create_candidate_index(connection, target, owner):
-    if target is not Target.CANDIDATE:
+def create_candidate_index(connection, target, owner, profile=LAB):
+    require_profile(profile)
+    if target is not profile.twins[1]:
         raise SafetyError("İndeks yalnızca Candidate kopyasında oluşturulabilir.")
+    return build_index(connection, target, owner, profile.index)
+
+
+def build_index(connection, target, owner, index):
+    if not isinstance(target, Target) or target not in (LAB.twins[1], ADVENTUREWORKS.twins[1],
+        CONFIRM_TWINS[1], SCENARIO_TWINS[LAB.source][1], SCENARIO_TWINS[ADVENTUREWORKS.source][1],
+        SCIENCE_TWINS[LAB.source][1], SCIENCE_TWINS[ADVENTUREWORKS.source][1],
+        STABILITY_TWINS[LAB.source][1], STABILITY_TWINS[ADVENTUREWORKS.source][1]):
+        raise SafetyError("İndeks yalnızca izinli Candidate kopyasında oluşturulabilir.")
     require_owner(connection, target, owner)
     started = perf_counter_ns()
-    execute(connection, INDEX_DDL)
+    execute(connection, index.sql)
     elapsed_ms = (perf_counter_ns() - started) / 1_000_000
     used, reserved = rows(connection, """
         SELECT SUM(p.used_page_count)*8192, SUM(p.reserved_page_count)*8192
         FROM sys.dm_db_partition_stats p
         JOIN sys.indexes i ON p.object_id=i.object_id AND p.index_id=i.index_id
-        WHERE p.object_id=OBJECT_ID(N'dbo.Orders') AND i.name=?
-        """, INDEX)[0]
+        WHERE p.object_id=OBJECT_ID(?) AND i.name=?
+        """, index.qualified_table, index.name)[0]
     if used is None or reserved is None:
         raise SafetyError("Aday indeksin fiziksel boyutu okunamadı.")
     return {"create_client_ms": elapsed_ms, "used_bytes": used, "reserved_bytes": reserved}
+
+
+def verify_index_delta(candidate, original, index, profile):
+    name = index.table if profile is LAB else f"{index.schema}.{index.table}"
+    added = [row for row in candidate.indexes if row[:2] == (name, index.name)]
+    keys = tuple(row[10] for row in sorted(added, key=lambda row: row[8]) if row[8] > 0)
+    include = tuple(row[10] for row in added if row[11])
+    remaining = tuple(row for row in candidate.indexes if row[:2] != (name, index.name))
+    if keys != index.keys or set(include) != set(index.include) or replace(candidate, indexes=remaining) != original:
+        raise SafetyError("Candidate veri, şema veya beklenen tek indeks farkı doğrulanamadı.")

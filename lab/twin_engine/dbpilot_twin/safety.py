@@ -18,9 +18,48 @@ class Target(StrEnum):
     SOURCE = "DBPilot_Lab"
     BASELINE = "DBPilot_Twin_Baseline"
     CANDIDATE = "DBPilot_Twin_Candidate"
+    ADVENTUREWORKS = "AdventureWorks2022"
+    AW_BASELINE = "DBPilot_AW2022_Twin_Baseline"
+    AW_CANDIDATE = "DBPilot_AW2022_Twin_Candidate"
+    SCENARIO_LAB_BASELINE = "DBPilot_4B_Lab_Baseline"
+    SCENARIO_LAB_CANDIDATE = "DBPilot_4B_Lab_Candidate"
+    SCENARIO_AW_BASELINE = "DBPilot_4B_AW_Baseline"
+    SCENARIO_AW_CANDIDATE = "DBPilot_4B_AW_Candidate"
+    CONFIRM_LAB_BASELINE = "DBPilot_5A_Lab_Baseline"
+    CONFIRM_LAB_CANDIDATE = "DBPilot_5A_Lab_Candidate"
+    SCIENCE_LAB_BASELINE = "DBPilot_5B_Lab_Baseline"
+    SCIENCE_LAB_CANDIDATE = "DBPilot_5B_Lab_Candidate"
+    SCIENCE_AW_BASELINE = "DBPilot_5B_AW_Baseline"
+    SCIENCE_AW_CANDIDATE = "DBPilot_5B_AW_Candidate"
+    STABILITY_LAB_A = "DBPilot_5B1_Lab_A"
+    STABILITY_LAB_B = "DBPilot_5B1_Lab_B"
+    STABILITY_AW_A = "DBPilot_5B1_AW_A"
+    STABILITY_AW_B = "DBPilot_5B1_AW_B"
+    CROSSOVER_LAB_A = "DBPilot_5B2_Lab_A"
+    CROSSOVER_LAB_B = "DBPilot_5B2_Lab_B"
+    CROSSOVER_AW_A = "DBPilot_5B2_AW_A"
+    CROSSOVER_AW_B = "DBPilot_5B2_AW_B"
 
 
 TWINS = (Target.BASELINE, Target.CANDIDATE)
+AW_TWINS = (Target.AW_BASELINE, Target.AW_CANDIDATE)
+CONFIRM_TWINS = (Target.CONFIRM_LAB_BASELINE, Target.CONFIRM_LAB_CANDIDATE)
+SCIENCE_TWINS = {
+    Target.SOURCE: (Target.SCIENCE_LAB_BASELINE, Target.SCIENCE_LAB_CANDIDATE),
+    Target.ADVENTUREWORKS: (Target.SCIENCE_AW_BASELINE, Target.SCIENCE_AW_CANDIDATE),
+}
+STABILITY_TWINS = {
+    Target.SOURCE: (Target.STABILITY_LAB_A, Target.STABILITY_LAB_B),
+    Target.ADVENTUREWORKS: (Target.STABILITY_AW_A, Target.STABILITY_AW_B),
+}
+CROSSOVER_TWINS = {
+    Target.SOURCE: (Target.CROSSOVER_LAB_A, Target.CROSSOVER_LAB_B),
+    Target.ADVENTUREWORKS: (Target.CROSSOVER_AW_A, Target.CROSSOVER_AW_B),
+}
+SCENARIO_TWINS = {
+    Target.SOURCE: (Target.SCENARIO_LAB_BASELINE, Target.SCENARIO_LAB_CANDIDATE),
+    Target.ADVENTUREWORKS: (Target.SCENARIO_AW_BASELINE, Target.SCENARIO_AW_CANDIDATE),
+}
 
 
 class SafetyError(RuntimeError):
@@ -30,10 +69,18 @@ class SafetyError(RuntimeError):
 class MeasurementError(RuntimeError):
     """Ölçüm veya sorgu sonucu beklenen biçimde doğrulanamadı."""
 
+    def __init__(self, message, observation=None):
+        super().__init__(message)
+        self.observation = observation
+
 
 def require_twin(target):
-    if not isinstance(target, Target) or target not in TWINS:
-        raise SafetyError("Yazma işlemi yalnızca iki izinli ikiz veritabanında yapılabilir.")
+    if not isinstance(target, Target) or target not in (*TWINS, *AW_TWINS, *CONFIRM_TWINS, *SCENARIO_TWINS[Target.SOURCE],
+                                                        *SCENARIO_TWINS[Target.ADVENTUREWORKS], *SCIENCE_TWINS[Target.SOURCE],
+                                                        *SCIENCE_TWINS[Target.ADVENTUREWORKS], *STABILITY_TWINS[Target.SOURCE],
+                                                        *STABILITY_TWINS[Target.ADVENTUREWORKS], *CROSSOVER_TWINS[Target.SOURCE],
+                                                        *CROSSOVER_TWINS[Target.ADVENTUREWORKS]):
+        raise SafetyError("Yazma işlemi yalnızca izinli ikiz veritabanlarında yapılabilir.")
 
 
 def owner_marker(owner, target):
@@ -141,9 +188,12 @@ class Lab:
                 SET XACT_ABORT ON;
                 SET LOCK_TIMEOUT 5000;
                 SET ANSI_NULLS ON;
+                SET ANSI_PADDING ON;
                 SET QUOTED_IDENTIFIER ON;
                 SET ANSI_WARNINGS ON;
                 SET ARITHABORT ON;
+                SET CONCAT_NULL_YIELDS_NULL ON;
+                SET NUMERIC_ROUNDABORT OFF;
             """)
             yield connection
 

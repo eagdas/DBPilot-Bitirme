@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 import csv
+from dataclasses import replace
 import json
 import locale
 from pathlib import Path
@@ -7,10 +8,12 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
 
+from dbpilot_twin.adventureworks_setup import restore as restore_adventureworks
 from dbpilot_twin.benchmark import WORKLOADS, ordered_targets, run_workloads
+from dbpilot_twin.profiles import ADVENTUREWORKS, LAB
 from dbpilot_twin.results import METRICS, error_info, save, summarize
 from dbpilot_twin.safety import Lab, MeasurementError, SafetyError, Target, lab_file, require_owner, validate_identity
-from dbpilot_twin.twins import create_candidate_index, restore_twin
+from dbpilot_twin.twins import create_candidate_index, restore_twin, snapshot
 
 
 class TargetTests(unittest.TestCase):
@@ -42,6 +45,33 @@ class TargetTests(unittest.TestCase):
             with self.subTest(target=target), self.assertRaises(SafetyError):
                 create_candidate_index(connection, target, "c7755cf1-b004-4dbd-99cf-3ed28fe6aa57")
         connection.cursor.assert_not_called()
+
+    def test_index_is_refused_on_cross_profile_targets(self):
+        connection = Mock()
+        for profile, target in (
+            (ADVENTUREWORKS, Target.ADVENTUREWORKS), (ADVENTUREWORKS, Target.AW_BASELINE),
+            (ADVENTUREWORKS, Target.CANDIDATE), (LAB, Target.AW_CANDIDATE),
+            (replace(LAB, twins=(Target.CANDIDATE, Target.BASELINE)), Target.BASELINE),
+        ):
+            with self.subTest(profile=profile.name, target=target), self.assertRaises(SafetyError):
+                create_candidate_index(connection, target, "owner", profile)
+        connection.cursor.assert_not_called()
+
+    def test_snapshot_rejects_wrong_profile_before_access(self):
+        connection = Mock()
+        with self.assertRaises(SafetyError):
+            snapshot(connection, Target.ADVENTUREWORKS, LAB)
+        connection.cursor.assert_not_called()
+
+    @patch("dbpilot_twin.adventureworks_setup.value", return_value=43)
+    @patch("dbpilot_twin.adventureworks_setup.require_context")
+    @patch("dbpilot_twin.adventureworks_setup.execute")
+    def test_adventureworks_restore_never_replaces_existing_source(self, execute, _context, _value):
+        backup = Mock()
+        with self.assertRaises(SafetyError):
+            restore_adventureworks(backup, Mock())
+        execute.assert_not_called()
+        backup.open.assert_not_called()
 
     @patch("dbpilot_twin.safety.value", return_value="unrelated-owner")
     def test_wrong_owner_prevents_writes(self, _value):
@@ -80,6 +110,16 @@ def record(target, number, *, pair=1, measured=True, status="geçti"):
 
 
 class ResultsTests(unittest.TestCase):
+    def test_comparison_supports_adventureworks_pairs_across_workloads(self):
+        baseline, candidate = ADVENTUREWORKS.twins
+        records = []
+        for workload in ADVENTUREWORKS.workloads:
+            for target, cost in ((baseline, 4), (candidate, 2)):
+                records.append({**record(target, cost), "workload": workload.name})
+        summary = summarize(records, ADVENTUREWORKS.twins)
+        self.assertEqual(tuple(summary), tuple(workload.name for workload in ADVENTUREWORKS.workloads))
+        self.assertTrue(all(metrics["cpu_us"]["improvement_pct"]["median"] == 50 for metrics in summary.values()))
+
     def test_only_complete_measured_pairs_are_summarized(self):
         baseline, candidate = Target.BASELINE, Target.CANDIDATE
         rows = [record(baseline, 4), record(candidate, 2), record(baseline, 50, pair=2),

@@ -2,7 +2,7 @@ import csv
 import json
 from statistics import mean, median, quantiles
 
-from .safety import MeasurementError, SafetyError, Target
+from .safety import MeasurementError, SafetyError, TWINS
 from .twins import encode
 
 
@@ -24,10 +24,13 @@ def error_info(error):
         status = "sql_hatası"
     else:
         status = "altyapı_hatası"
-    return {
+    details = {
         "status": status, "error": str(error), "error_type": type(error).__name__,
         "sqlstate": sqlstate, "timeout": timeout,
     }
+    if isinstance(error, MeasurementError) and error.observation is not None:
+        details["partial_observation"] = error.observation
+    return details
 
 
 def distribution(values):
@@ -43,7 +46,8 @@ def change_pct(baseline, candidate):
     return None if baseline == 0 else (baseline - candidate) / baseline * 100
 
 
-def summarize(samples):
+def summarize(samples, twins=TWINS):
+    baseline_target, candidate_target = twins
     groups = {}
     for row in samples:
         if row["measured"] and row["status"] == "geçti":
@@ -51,9 +55,9 @@ def summarize(samples):
     output = {}
     for name, pairs in groups.items():
         matched = [
-            (pair[Target.BASELINE.value], pair[Target.CANDIDATE.value])
+            (pair[baseline_target], pair[candidate_target])
             for pair in pairs.values()
-            if Target.BASELINE.value in pair and Target.CANDIDATE.value in pair
+            if baseline_target in pair and candidate_target in pair
         ]
         if not matched:
             continue
@@ -73,7 +77,9 @@ def json_text(data, *, pretty=False):
 
 
 def save(directory, result):
-    result["summary"] = summarize(result["samples"])
+    targets = result.get("targets")
+    twins = (targets["baseline"], targets["candidate"]) if targets else TWINS
+    result["summary"] = summarize(result["samples"], twins)
     scratch = directory / "results.json.tmp"
     scratch.write_text(json_text(result, pretty=True) + "\n", encoding="utf-8")
     scratch.replace(directory / "results.json")
@@ -81,7 +87,7 @@ def save(directory, result):
     index = result["index"]
     failure = result.get("failure", {})
     manifest = {
-        **{key: result.get(key) for key in ("experiment_id", "command", "status", "started_utc", "finished_utc",
+        **{key: result.get(key) for key in ("experiment_id", "profile", "source", "command", "status", "started_utc", "finished_utc",
                                             "repetitions", "warmups", "equivalent_before_index", "source_unchanged")},
         "index_name": index["name"], "index_key_columns": json_text(index.get("key_columns", [])),
         "initial_row_counts": json_text({table: entry["count"] for table, entry in source.get("rows", {}).items()}),
@@ -96,6 +102,7 @@ def save(directory, result):
     fields = [
         "experiment_id", "index_name", "workload", "kind", "parameters", "target", "pair", "position",
         "measured", "status", "result", *METRICS, "plan_execution_count", "error", "error_type", "sqlstate", "timeout",
+        "partial_observation",
     ]
     with (directory / "samples.csv").open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=fields)
@@ -106,9 +113,7 @@ def save(directory, result):
                 experiment_id=result["experiment_id"], index_name=result["index"]["name"],
                 parameters=json_text(result["workloads"][row["workload"]]["parameters"]),
             )
-            if "result" in entry:
-                entry["result"] = json_text(entry["result"])
-            for key in ("measured", "timeout"):
+            for key in ("result", "measured", "timeout", "partial_observation"):
                 if key in entry:
                     entry[key] = json_text(entry[key])
             writer.writerow(entry)

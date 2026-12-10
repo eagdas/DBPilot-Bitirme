@@ -1,11 +1,25 @@
 param(
     [ValidateSet('run', 'prepare')][string]$Command = 'run',
+    [ValidateSet('lab', 'adventureworks')][string]$Profile = 'lab',
+    [ValidateSet('pilot', 'standard')][string]$ScenarioMatrix,
+    [switch]$OverheadAudit,
+    [switch]$ConfirmReadThroughput,
+    [ValidateSet('pilot', 'study', 'stability-pilot', 'stability-study', 'stability-diagnostic', 'stability-commit', 'crossover-pilot', 'crossover-study')][string]$ScientificPhase,
+    [string]$ScientificPilot,
+    [ValidateSet('all', 'lab', 'adventureworks')][string]$ScenarioProfile = 'all',
+    [ValidateSet(20, 40, 60, 80, 100)][int]$Calls = 20,
     [ValidateRange(1, 30)][int]$Runs = 1,
     [ValidateRange(1, 10000)][int]$Repetitions = 16,
     [ValidateRange(0, 10000)][int]$Warmups = 4
 )
 
 $ErrorActionPreference = 'Stop'
+if (($OverheadAudit -and $ScenarioMatrix) -or ($ConfirmReadThroughput -and ($OverheadAudit -or $ScenarioMatrix))) {
+    throw 'Deney kipleri ayri calistirilir.'
+}
+if ($ScientificPhase -and ($OverheadAudit -or $ScenarioMatrix -or $ConfirmReadThroughput)) { throw 'Bilimsel deney kipi ayri calistirilir.' }
+if ($ScientificPhase -in @('study', 'stability-study', 'stability-commit', 'crossover-study') -and -not $ScientificPilot) { throw 'On kayitli onceki calisma yolu gerekir.' }
+if ($ScientificPhase -like 'crossover-*' -and $Runs -ne 1) { throw 'Bu deney protokolu otomatik tekrar kabul etmez.' }
 $workspace = Split-Path -Parent $PSScriptRoot
 $engine = Join-Path $workspace 'lab/twin_engine'
 $python = Join-Path $engine '.venv/Scripts/python.exe'
@@ -60,8 +74,35 @@ try {
     Push-Location $engine
     try {
         for ($run = 1; $run -le $Runs; $run++) {
-            & $python -m dbpilot_twin $Command --repetitions $Repetitions --warmups $Warmups `
-                --collector-state $collectorState --label "$id/$run"
+            if ($ScientificPhase) {
+                $scientificModule = if ($ScientificPhase.StartsWith('stability-')) { 'dbpilot_twin.scientific.stability' } else { 'dbpilot_twin.scientific.study' }
+                $scientificArgs = @('-m', $scientificModule, '--phase', ($ScientificPhase -replace '^stability-',''), '--label', "$id/$run")
+                if ($ScientificPhase.StartsWith('crossover-')) {
+                    $scientificArgs = @('-m', 'dbpilot_twin.scientific.crossover', '--phase', ($ScientificPhase -replace '^crossover-',''), '--label', "$id/$run")
+                }
+                if ($ScientificPhase -eq 'stability-diagnostic') {
+                    $scientificArgs = @('-m', 'dbpilot_twin.scientific.stability_diagnostics', '--label', "$id/$run")
+                }
+                if ($ScientificPhase -eq 'stability-commit') {
+                    $scientificArgs = @('-m', 'dbpilot_twin.scientific.stability_commit', '--label', "$id/$run", '--study', $ScientificPilot)
+                }
+                elseif ($ScientificPhase -eq 'stability-diagnostic' -and $ScientificPilot) { $scientificArgs += @('--study', $ScientificPilot) }
+                elseif ($ScientificPilot) { $scientificArgs += @('--pilot', $ScientificPilot) }
+                & $python @scientificArgs
+            }
+            elseif ($ConfirmReadThroughput) {
+                & $python -m dbpilot_twin.confirm_read_throughput --label "$id/$run"
+            }
+            elseif ($OverheadAudit) {
+                & $python -m dbpilot_twin.audit_overhead --label "$id/$run"
+            }
+            elseif ($ScenarioMatrix) {
+                & $python -m dbpilot_twin.scenario --matrix $ScenarioMatrix --profile $ScenarioProfile --calls $Calls --label "$id/$run"
+            }
+            else {
+                & $python -m dbpilot_twin $Command --profile $Profile --repetitions $Repetitions --warmups $Warmups `
+                    --collector-state $collectorState --label "$id/$run"
+            }
             $evidence.exit_code = $LASTEXITCODE
             if ($LASTEXITCODE -ne 0) { break }
         }
