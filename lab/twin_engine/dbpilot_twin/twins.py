@@ -11,7 +11,9 @@ from .profiles import ADVENTUREWORKS, require_profile
 from .profiles.lab import LAB, LAB_TABLES
 from .profiles.model import identifier
 from .safety import (
-    CONFIRM_TWINS, CROSSOVER_TWINS, DATASET_PROPERTY, OWNER_PROPERTY, SCENARIO_TWINS, SCIENCE_TWINS, STABILITY_TWINS, SafetyError, Target, execute, lab_file,
+    CONFIRM_TWINS, CROSSOVER_TWINS, DATASET_PROPERTY, EXPRESS_PILOT_TWINS, FIXED_WINDOW_TWINS, OWNER_PROPERTY,
+    RELIABILITY_TWINS, SCENARIO_TWINS, SCIENCE_TWINS,
+    STABILITY_TWINS, RestoreBlocked, SafetyError, Target, execute, lab_file,
     literal, owner_marker, require_context, require_owner, require_twin, rows, value,
 )
 
@@ -67,14 +69,16 @@ def dataset_tables(connection, profile):
     return [(schema, name, keys) for (schema, name), keys in tables.items()]
 
 
-def snapshot(connection, target, profile=LAB):
+def snapshot(connection, target, profile=LAB, *, clustered_scan=False):
     require_profile(profile)
     allowed = (profile.source, *profile.twins, *SCENARIO_TWINS[profile.source], *SCIENCE_TWINS[profile.source],
                *STABILITY_TWINS[profile.source], *CROSSOVER_TWINS[profile.source])
     if profile is LAB:
-        allowed += CONFIRM_TWINS
+        allowed += (*CONFIRM_TWINS, *RELIABILITY_TWINS, *FIXED_WINDOW_TWINS, *EXPRESS_PILOT_TWINS)
     if not isinstance(target, Target) or target not in allowed:
         raise SafetyError("Veritabanı seçilen veri profiline ait değil.")
+    if clustered_scan and target not in (*FIXED_WINDOW_TWINS, *EXPRESS_PILOT_TWINS):
+        raise SafetyError("Zorlanmış tarama yalnızca sabit pencere ikizlerinde kullanılabilir.")
     require_context(connection, target)
     tables = dataset_tables(connection, profile)
 
@@ -131,7 +135,8 @@ def snapshot(connection, target, profile=LAB):
             else identifier(column) for _, column, datatype, *_ in columns
         )
         with closing(connection.cursor()) as cursor:
-            cursor.execute(f"SELECT {projection} FROM {table_name} ORDER BY " + ", ".join(map(identifier, keys)))
+            hint = " WITH (INDEX(1), FORCESCAN)" if clustered_scan else ""
+            cursor.execute(f"SELECT {projection} FROM {table_name}{hint} ORDER BY " + ", ".join(map(identifier, keys)))
             while batch := cursor.fetchmany(2048):
                 for row in batch:
                     digest.update(json.dumps(tuple(row), ensure_ascii=False, default=encode, separators=(",", ":")).encode("utf-8"))
@@ -189,6 +194,19 @@ def named_rows(connection, statement):
         return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
 
+def restore_sessions(master, target):
+    require_twin(target)
+    fields = ("session_id", "application_name", "client_pid", "connect_time", "login_time", "open_transactions", "status")
+    records = rows(master, """
+        SELECT s.session_id,s.program_name,s.host_process_id,c.connect_time,s.login_time,s.open_transaction_count,s.status
+        FROM sys.dm_exec_sessions s OUTER APPLY (
+            SELECT TOP(1) con.connect_time FROM sys.dm_exec_connections con WHERE con.session_id=s.session_id
+            ORDER BY con.connect_time
+        ) c WHERE s.database_id=DB_ID(?) AND s.is_user_process=1 ORDER BY s.session_id
+    """, target.value)
+    return [dict(zip(fields, row, strict=True)) for row in records]
+
+
 def restore_twin(lab, master, target, owner, backup, logical):
     require_twin(target)
     destinations, existing = preflight(lab, master, target, owner)
@@ -196,13 +214,26 @@ def restore_twin(lab, master, target, owner, backup, logical):
         SELECT COUNT(*) FROM sys.dm_exec_sessions
         WHERE database_id = DB_ID(?) AND is_user_process = 1
         """, target.value):
-        raise SafetyError(f"{target.value} üzerinde etkin oturum var. Geri yükleme yapılmadı.")
+        try:
+            sessions = restore_sessions(master, target)
+        except Exception as error:
+            sessions = [{"diagnostic_error": str(error)}]
+        raise RestoreBlocked(target, sessions)
     options = ", REPLACE" if existing else ""
-    execute(master, (
-        f"RESTORE DATABASE [{target.value}] FROM DISK = {literal(backup)} WITH "
-        f"MOVE {literal(logical['D'])} TO {literal(destinations[0])}, "
-        f"MOVE {literal(logical['L'])} TO {literal(destinations[1])}, CHECKSUM, RECOVERY{options};"
-    ))
+    try:
+        execute(master, (
+            f"RESTORE DATABASE [{target.value}] FROM DISK = {literal(backup)} WITH "
+            f"MOVE {literal(logical['D'])} TO {literal(destinations[0])}, "
+            f"MOVE {literal(logical['L'])} TO {literal(destinations[1])}, CHECKSUM, RECOVERY{options};"
+        ))
+    except Exception as error:
+        if existing and "(3101)" in str(error):
+            try:
+                sessions = restore_sessions(master, target)
+            except Exception as inspection:
+                sessions = [{"diagnostic_error": str(inspection)}]
+            raise RestoreBlocked(target, sessions) from error
+        raise
     with lab.session(target) as connection:
         require_context(connection, target)
         execute(connection, "EXEC sys.sp_addextendedproperty @name=?, @value=?",
@@ -212,9 +243,9 @@ def restore_twin(lab, master, target, owner, backup, logical):
 
 
 def prepare(lab, master, owner, run_id, record, profile=LAB, *, scenario=False, confirmation=False, scientific=False,
-            stability=False, crossover=False):
+            stability=False, crossover=False, reliability=False, fixed_window=False, express_pilot=False):
     require_profile(profile)
-    if sum((scenario, confirmation, scientific, stability, crossover)) > 1:
+    if sum((scenario, confirmation, scientific, stability, crossover, reliability, fixed_window, express_pilot)) > 1:
         raise SafetyError("Bir hazırlıkta yalnız bir ikiz çifti seçilebilir.")
     if confirmation and (scenario or profile is not LAB):
         raise SafetyError("Doğrulama ikizleri yalnızca DBPilot_Lab profiline ayrılmıştır.")
@@ -227,6 +258,18 @@ def prepare(lab, master, owner, run_id, record, profile=LAB, *, scenario=False, 
         targets = STABILITY_TWINS[profile.source]
     if crossover:
         targets = CROSSOVER_TWINS[profile.source]
+    if reliability:
+        if profile is not LAB:
+            raise SafetyError("5B.3 yalnız sentetik kaynak profiline izin verir.")
+        targets = RELIABILITY_TWINS
+    if fixed_window:
+        if profile is not LAB:
+            raise SafetyError("Sabit pencere deneyi yalnız sentetik kaynak profiline izin verir.")
+        targets = FIXED_WINDOW_TWINS
+    if express_pilot:
+        if profile is not LAB:
+            raise SafetyError("Express pilotu yalnız sentetik kaynak profiline izin verir.")
+        targets = EXPRESS_PILOT_TWINS
     record["stage"] = "kaynak_doğrulaması"
     with lab.session(profile.source) as connection:
         source = snapshot(connection, profile.source, profile)
@@ -285,7 +328,8 @@ def build_index(connection, target, owner, index):
     if not isinstance(target, Target) or target not in (LAB.twins[1], ADVENTUREWORKS.twins[1],
         CONFIRM_TWINS[1], SCENARIO_TWINS[LAB.source][1], SCENARIO_TWINS[ADVENTUREWORKS.source][1],
         SCIENCE_TWINS[LAB.source][1], SCIENCE_TWINS[ADVENTUREWORKS.source][1],
-        STABILITY_TWINS[LAB.source][1], STABILITY_TWINS[ADVENTUREWORKS.source][1]):
+        STABILITY_TWINS[LAB.source][1], STABILITY_TWINS[ADVENTUREWORKS.source][1], RELIABILITY_TWINS[1],
+        FIXED_WINDOW_TWINS[1]):
         raise SafetyError("İndeks yalnızca izinli Candidate kopyasında oluşturulabilir.")
     require_owner(connection, target, owner)
     started = perf_counter_ns()

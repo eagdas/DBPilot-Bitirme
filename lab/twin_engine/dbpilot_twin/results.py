@@ -2,7 +2,7 @@ import csv
 import json
 from statistics import mean, median, quantiles
 
-from .safety import MeasurementError, SafetyError, TWINS
+from .safety import MeasurementError, RestoreBlocked, SafetyError, TWINS
 from .twins import encode
 
 
@@ -30,6 +30,8 @@ def error_info(error):
     }
     if isinstance(error, MeasurementError) and error.observation is not None:
         details["partial_observation"] = error.observation
+    if isinstance(error, RestoreBlocked):
+        details["restore_sessions"] = error.sessions
     return details
 
 

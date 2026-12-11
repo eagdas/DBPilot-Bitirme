@@ -39,6 +39,12 @@ class Target(StrEnum):
     CROSSOVER_LAB_B = "DBPilot_5B2_Lab_B"
     CROSSOVER_AW_A = "DBPilot_5B2_AW_A"
     CROSSOVER_AW_B = "DBPilot_5B2_AW_B"
+    RELIABILITY_LAB_A = "DBPilot_5B3_Lab_A"
+    RELIABILITY_LAB_B = "DBPilot_5B3_Lab_B"
+    FIXED_WINDOW_LAB_A = "DBPilot_5B4_Lab_A"
+    FIXED_WINDOW_LAB_B = "DBPilot_5B4_Lab_B"
+    EXPRESS_PILOT_LAB_A = "DBPilot_5B5_Lab_A"
+    EXPRESS_PILOT_LAB_B = "DBPilot_5B5_Lab_B"
 
 
 TWINS = (Target.BASELINE, Target.CANDIDATE)
@@ -56,6 +62,9 @@ CROSSOVER_TWINS = {
     Target.SOURCE: (Target.CROSSOVER_LAB_A, Target.CROSSOVER_LAB_B),
     Target.ADVENTUREWORKS: (Target.CROSSOVER_AW_A, Target.CROSSOVER_AW_B),
 }
+RELIABILITY_TWINS = (Target.RELIABILITY_LAB_A, Target.RELIABILITY_LAB_B)
+FIXED_WINDOW_TWINS = (Target.FIXED_WINDOW_LAB_A, Target.FIXED_WINDOW_LAB_B)
+EXPRESS_PILOT_TWINS = (Target.EXPRESS_PILOT_LAB_A, Target.EXPRESS_PILOT_LAB_B)
 SCENARIO_TWINS = {
     Target.SOURCE: (Target.SCENARIO_LAB_BASELINE, Target.SCENARIO_LAB_CANDIDATE),
     Target.ADVENTUREWORKS: (Target.SCENARIO_AW_BASELINE, Target.SCENARIO_AW_CANDIDATE),
@@ -64,6 +73,12 @@ SCENARIO_TWINS = {
 
 class SafetyError(RuntimeError):
     """İzinli hedef veya deney bütünlüğü doğrulanamadı."""
+
+
+class RestoreBlocked(SafetyError):
+    def __init__(self, target, sessions):
+        super().__init__(f"{target.value} üzerinde etkin oturum var. Geri yükleme yapılmadı.")
+        self.sessions = sessions
 
 
 class MeasurementError(RuntimeError):
@@ -79,7 +94,8 @@ def require_twin(target):
                                                         *SCENARIO_TWINS[Target.ADVENTUREWORKS], *SCIENCE_TWINS[Target.SOURCE],
                                                         *SCIENCE_TWINS[Target.ADVENTUREWORKS], *STABILITY_TWINS[Target.SOURCE],
                                                         *STABILITY_TWINS[Target.ADVENTUREWORKS], *CROSSOVER_TWINS[Target.SOURCE],
-                                                        *CROSSOVER_TWINS[Target.ADVENTUREWORKS]):
+                                                        *CROSSOVER_TWINS[Target.ADVENTUREWORKS], *RELIABILITY_TWINS,
+                                                        *FIXED_WINDOW_TWINS, *EXPRESS_PILOT_TWINS):
         raise SafetyError("Yazma işlemi yalnızca izinli ikiz veritabanlarında yapılabilir.")
 
 

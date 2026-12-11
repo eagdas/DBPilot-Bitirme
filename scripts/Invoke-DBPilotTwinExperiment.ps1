@@ -4,7 +4,7 @@ param(
     [ValidateSet('pilot', 'standard')][string]$ScenarioMatrix,
     [switch]$OverheadAudit,
     [switch]$ConfirmReadThroughput,
-    [ValidateSet('pilot', 'study', 'stability-pilot', 'stability-study', 'stability-diagnostic', 'stability-commit', 'crossover-pilot', 'crossover-study')][string]$ScientificPhase,
+    [ValidateSet('pilot', 'study', 'stability-pilot', 'stability-study', 'stability-diagnostic', 'stability-commit', 'crossover-pilot', 'crossover-study', 'reliability-pilot', 'reliability-pilot-diagnostics', 'reliability-study', 'fixed-window-pilot', 'fixed-window-study')][string]$ScientificPhase,
     [string]$ScientificPilot,
     [ValidateSet('all', 'lab', 'adventureworks')][string]$ScenarioProfile = 'all',
     [ValidateSet(20, 40, 60, 80, 100)][int]$Calls = 20,
@@ -18,8 +18,8 @@ if (($OverheadAudit -and $ScenarioMatrix) -or ($ConfirmReadThroughput -and ($Ove
     throw 'Deney kipleri ayri calistirilir.'
 }
 if ($ScientificPhase -and ($OverheadAudit -or $ScenarioMatrix -or $ConfirmReadThroughput)) { throw 'Bilimsel deney kipi ayri calistirilir.' }
-if ($ScientificPhase -in @('study', 'stability-study', 'stability-commit', 'crossover-study') -and -not $ScientificPilot) { throw 'On kayitli onceki calisma yolu gerekir.' }
-if ($ScientificPhase -like 'crossover-*' -and $Runs -ne 1) { throw 'Bu deney protokolu otomatik tekrar kabul etmez.' }
+if ($ScientificPhase -in @('study', 'stability-study', 'stability-commit', 'crossover-study', 'reliability-pilot-diagnostics', 'reliability-study', 'fixed-window-study') -and -not $ScientificPilot) { throw 'On kayitli onceki calisma yolu gerekir.' }
+if (($ScientificPhase -like 'crossover-*' -or $ScientificPhase -like 'reliability-*' -or $ScientificPhase -like 'fixed-window-*') -and $Runs -ne 1) { throw 'Bu deney protokolu otomatik tekrar kabul etmez.' }
 $workspace = Split-Path -Parent $PSScriptRoot
 $engine = Join-Path $workspace 'lab/twin_engine'
 $python = Join-Path $engine '.venv/Scripts/python.exe'
@@ -79,6 +79,12 @@ try {
                 $scientificArgs = @('-m', $scientificModule, '--phase', ($ScientificPhase -replace '^stability-',''), '--label', "$id/$run")
                 if ($ScientificPhase.StartsWith('crossover-')) {
                     $scientificArgs = @('-m', 'dbpilot_twin.scientific.crossover', '--phase', ($ScientificPhase -replace '^crossover-',''), '--label', "$id/$run")
+                }
+                if ($ScientificPhase.StartsWith('reliability-')) {
+                    $scientificArgs = @('-m', 'dbpilot_twin.scientific.reliability', '--phase', ($ScientificPhase -replace '^reliability-',''), '--label', "$id/$run")
+                }
+                if ($ScientificPhase.StartsWith('fixed-window-')) {
+                    $scientificArgs = @('-m', 'dbpilot_twin.scientific.fixed_window', '--phase', ($ScientificPhase -replace '^fixed-window-',''), '--label', "$id/$run")
                 }
                 if ($ScientificPhase -eq 'stability-diagnostic') {
                     $scientificArgs = @('-m', 'dbpilot_twin.scientific.stability_diagnostics', '--label', "$id/$run")
