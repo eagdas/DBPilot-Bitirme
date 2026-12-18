@@ -1,7 +1,7 @@
 # DBPilot · Aşama 1 — Mevcut projelerin analizi ve kurulum doğrulaması
 
 **İnceleme tarihi** · 8 Aralık 2026  
-**Proje hedefi** · İki kişilik ekiple yaklaşık üç haftada, SQL Server için teşhis, izole optimizasyon deneyi ve deney geçmişine dayalı aday önceliklendirmesini gösteren bir prototip.
+**Proje hedefi** ·  SQL Server için teşhis, izole optimizasyon deneyi ve deney geçmişine dayalı aday önceliklendirmesini gösteren bir prototip.
 
 ## 1. Çalışma klasörü
 
